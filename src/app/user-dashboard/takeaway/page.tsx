@@ -71,6 +71,23 @@ interface MenuItem {
   availabilityStatus?: string;
 }
 
+const MENUS_CACHE_KEY = "pos_cached_menus_v1";
+
+function getCachedMenuItems(): MenuItem[] {
+  if (typeof window !== "undefined") {
+    try {
+      const stored = localStorage.getItem(MENUS_CACHE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.filter((m: MenuItem) => m.availabilityStatus !== "UNAVAILABLE");
+        }
+      }
+    } catch {}
+  }
+  return [];
+}
+
 export default function TakeawayPage() {
   const [orders, setOrders] = useState<TakeawayOrder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -79,9 +96,9 @@ export default function TakeawayPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // New Order POS State
+  // New Order POS State (Hydrated from cache for 0ms initial load)
   const [isNewOrderModalOpen, setIsNewOrderModalOpen] = useState(false);
-  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>(() => getCachedMenuItems());
   const [menuSearch, setMenuSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [dietFilter, setDietFilter] = useState<"ALL" | "VEG" | "NON_VEG" | "IN_ORDER">("ALL");
@@ -120,12 +137,18 @@ export default function TakeawayPage() {
     }
   }
 
-  // Fetch Menu Items for new order modal
+  // Fetch Menu Items for new order modal (Stale-while-revalidate)
   async function fetchMenuItems() {
     try {
       const res = await api.get("/get/menus");
       const list = Array.isArray(res?.data?.data) ? res.data.data : [];
-      setMenuItems(list.filter((m: MenuItem) => m.availabilityStatus !== "UNAVAILABLE"));
+      const available = list.filter((m: MenuItem) => m.availabilityStatus !== "UNAVAILABLE");
+      setMenuItems(available);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(MENUS_CACHE_KEY, JSON.stringify(list));
+        } catch {}
+      }
     } catch (err) {
       console.error("Failed to fetch menu items", err);
     }
@@ -526,6 +549,14 @@ export default function TakeawayPage() {
 
   const inCartMenuIds = useMemo(() => new Set(cartItems.map((ci) => ci.menuItem._id)), [cartItems]);
 
+  const cartQuantitiesMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const ci of cartItems) {
+      map.set(ci.menuItem._id, ci.quantity);
+    }
+    return map;
+  }, [cartItems]);
+
   // Filtered menu items for POS catalog
   const filteredMenuItems = useMemo(() => {
     const q = menuSearch.trim().toLowerCase();
@@ -554,8 +585,7 @@ export default function TakeawayPage() {
 
   // Render a dish card matching the POS Menu style from menus/page.tsx
   function renderCatalogDishCard(item: MenuItem, isVegDish: boolean) {
-    const cartEntry = cartItems.find((ci) => ci.menuItem._id === item._id);
-    const qty = cartEntry?.quantity || 0;
+    const qty = cartQuantitiesMap.get(item._id) || 0;
     const catName = getDishCategory(item);
 
     return (

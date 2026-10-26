@@ -33,9 +33,39 @@ interface MenuItem {
   createdAt?: string;
 }
 
+const MENUS_CACHE_KEY = "pos_cached_menus_v1";
+const CATEGORIES_CACHE_KEY = "pos_cached_categories_v1";
+
+function getCachedMenuItems(): MenuItem[] {
+  if (typeof window !== "undefined") {
+    try {
+      const stored = localStorage.getItem(MENUS_CACHE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+  }
+  return [];
+}
+
+function getCachedCategories(): { _id: string; name: string }[] {
+  if (typeof window !== "undefined") {
+    try {
+      const stored = localStorage.getItem(CATEGORIES_CACHE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+  }
+  return [];
+}
+
 export default function MenuManagementPage() {
-  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>(() => getCachedMenuItems());
+  const [categoryList, setCategoryList] = useState<{ _id: string; name: string }[]>(() => getCachedCategories());
+  const [loading, setLoading] = useState(() => getCachedMenuItems().length === 0);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
 
@@ -72,10 +102,15 @@ export default function MenuManagementPage() {
 
   const fetchMenuItems = async () => {
     try {
-      setLoading(true);
+      if (menuItems.length === 0) setLoading(true);
       const res = await api.get("/get/menus");
       if (res.data.success && Array.isArray(res.data.data)) {
         setMenuItems(res.data.data);
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(MENUS_CACHE_KEY, JSON.stringify(res.data.data));
+          } catch {}
+        }
       }
     } catch (err) {
       console.error("Failed to load menu items", err);
@@ -84,23 +119,25 @@ export default function MenuManagementPage() {
     }
   };
 
-  const [categoryList, setCategoryList] = useState<{ _id: string; name: string }[]>([]);
-
   const fetchCategories = async () => {
     try {
       const res = await api.get("/get/categories");
       if (res.data?.success && Array.isArray(res.data.data)) {
         setCategoryList(res.data.data);
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(CATEGORIES_CACHE_KEY, JSON.stringify(res.data.data));
+          } catch {}
+        }
       }
     } catch (err) {
       console.error("Failed to load categories", err);
     }
   };
 
-
   useEffect(() => {
-    fetchMenuItems();
-    fetchCategories();
+    // Parallel non-blocking stale-while-revalidate fetching
+    Promise.allSettled([fetchMenuItems(), fetchCategories()]);
   }, []);
 
   // Compute unique categories dynamically without any hardcoding
@@ -115,20 +152,37 @@ export default function MenuManagementPage() {
     return Array.from(cats).sort((a, b) => a.localeCompare(b));
   }, [categoryList, menuItems]);
 
-  // Filtered menu items
+  // High-Speed O(1) Category Item Counts Lookup Map (eliminates O(C*N) nested loops on every render)
+  const categoryItemCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const item of menuItems) {
+      if (item.category) {
+        const cat = item.category.toUpperCase().trim();
+        counts[cat] = (counts[cat] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [menuItems]);
+
+  // Filtered menu items with zero-allocation early returns
   const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const selCat = selectedCategory;
+
     return menuItems.filter((item) => {
-      const matchesCategory =
-        selectedCategory === "ALL" ||
-        item.category.toUpperCase().trim() === selectedCategory;
+      const itemCat = (item.category || "").toUpperCase().trim();
+      if (selCat !== "ALL" && itemCat !== selCat) {
+        return false;
+      }
+      if (!q) return true;
 
-      const matchesSearch =
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (item.description &&
-          item.description.toLowerCase().includes(searchQuery.toLowerCase()));
+      const nameMatch = (item.name || "").toLowerCase().includes(q);
+      if (nameMatch) return true;
 
-      return matchesCategory && matchesSearch;
+      const catMatch = itemCat.toLowerCase().includes(q);
+      if (catMatch) return true;
+
+      return Boolean(item.description && item.description.toLowerCase().includes(q));
     });
   }, [menuItems, selectedCategory, searchQuery]);
 
@@ -506,9 +560,7 @@ export default function MenuManagementPage() {
                 </div>
               ) : (
                 categories.map((cat) => {
-                  const count = menuItems.filter(
-                    (i) => i.category.toUpperCase().trim() === cat
-                  ).length;
+                  const count = categoryItemCounts[cat] || 0;
                   const isSelected = selectedCategory === cat;
 
                   return (

@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useState, useMemo, Suspense, useRef } from 'react'
+import React, { useEffect, useState, useMemo, useCallback, Suspense, useRef } from 'react'
 import api from '../../services/api'
 import { AxiosError } from "axios"
 import { useSearchParams, useRouter } from 'next/navigation'
@@ -103,6 +103,135 @@ interface CartData {
   status: string
   paymentMethod?: string
 }
+
+const PosDishCard = React.memo(function PosDishCard({
+  item,
+  isVegDish,
+  qty,
+  inCart,
+  itemId,
+  onAddItem,
+  onUpdateQuantity,
+  onCancelItemTarget,
+}: {
+  item: MenuItem;
+  isVegDish: boolean;
+  qty: number;
+  inCart: CartItem | null;
+  itemId: string;
+  onAddItem: (item: MenuItem) => void;
+  onUpdateQuantity: (itemId: string, action: 'increase' | 'decrease', inCart?: CartItem) => void;
+  onCancelItemTarget: (target: CartItem) => void;
+}) {
+  return (
+    <div
+      onClick={() => {
+        if (!inCart) {
+          onAddItem(item)
+        }
+      }}
+      className={`rounded-2xl p-3 sm:p-3.5 transition-all flex flex-col justify-between group h-36 relative select-none ${
+        qty > 0
+          ? "bg-red-50/30 border-2 border-[#e02424] shadow-xs ring-2 ring-red-500/10 cursor-default"
+          : isVegDish
+          ? "bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-emerald-500 hover:ring-2 hover:ring-emerald-100 cursor-pointer"
+          : "bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-red-400 hover:ring-2 hover:ring-red-100 cursor-pointer"
+      }`}
+    >
+      <div>
+        <div className="flex items-center justify-between gap-1.5 mb-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span
+              className={`w-3.5 h-3.5 rounded-xs border-2 flex items-center justify-center bg-white shrink-0 ${
+                isVegDish ? "border-emerald-600" : "border-rose-700"
+              }`}
+              title={isVegDish ? "Pure Veg" : "Non-Veg"}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${isVegDish ? "bg-emerald-600" : "bg-rose-700"}`} />
+            </span>
+            <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 truncate">
+              {item.category || "Special"}
+            </span>
+          </div>
+
+          {qty > 0 && (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-[#e02424] text-white shadow-2xs shrink-0 animate-in zoom-in-75 duration-150">
+              <FiCheckCircle size={9} />
+              <span>{qty} In Order</span>
+            </span>
+          )}
+        </div>
+
+        <h3
+          className={`text-xs sm:text-[13px] font-bold leading-snug line-clamp-2 transition-colors ${
+            qty > 0 ? "text-slate-900 font-extrabold" : "text-slate-800 group-hover:text-slate-900"
+          }`}
+          title={item.name}
+        >
+          {item.name}
+        </h3>
+      </div>
+
+      <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100">
+        <div>
+          <span className="text-sm sm:text-base font-black text-slate-900 tracking-tight">
+            ₹{Number(item.price).toFixed(2)}
+          </span>
+        </div>
+
+        {qty > 0 ? (
+          <div
+            className="flex items-center bg-white rounded-lg p-0.5 border border-red-200 shadow-2xs shrink-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                if (inCart && inCart.quantity <= 1) {
+                  onCancelItemTarget(inCart)
+                } else {
+                  onUpdateQuantity(itemId, 'decrease', inCart || undefined)
+                }
+              }}
+              className="w-6 h-6 flex items-center justify-center rounded hover:bg-red-50 text-slate-700 hover:text-[#e02424] transition active:scale-90 cursor-pointer"
+              title="Decrease or cancel dish"
+            >
+              <FiMinus size={11} />
+            </button>
+            <span className="w-5 text-center font-black text-[#e02424] text-xs">
+              {qty}
+            </span>
+            <button
+              type="button"
+              onClick={() => onUpdateQuantity(itemId, 'increase', inCart || undefined)}
+              className="w-6 h-6 flex items-center justify-center rounded hover:bg-red-50 text-slate-700 hover:text-[#e02424] transition active:scale-90 cursor-pointer"
+              title="Increase quantity"
+            >
+              <FiPlus size={11} />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onAddItem(item)
+            }}
+            className={`p-1.5 px-2.5 rounded-lg text-xs font-bold transition-all shadow-2xs flex items-center gap-1 cursor-pointer active:scale-95 shrink-0 ${
+              isVegDish
+                ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white"
+                : "bg-red-50 text-[#e02424] hover:bg-[#e02424] hover:text-white"
+            }`}
+            title="Add to order"
+          >
+            <FiPlus size={13} />
+            <span>Add</span>
+          </button>
+        )}
+      </div>
+    </div>
+  )
+})
 
 export default function MenusPage() {
   return (
@@ -435,7 +564,7 @@ function MenusContent() {
   const nonVegDishes = useMemo(() => filteredMenuItems.filter((m) => !isDishVeg(m)), [filteredMenuItems])
 
   // Add Item to Order
-  async function handleAddItem(menuItem: MenuItem) {
+  const handleAddItem = useCallback(async (menuItem: MenuItem) => {
     if (!activeTableId) {
       alert("Please select a dining table first.")
       return
@@ -453,7 +582,7 @@ function MenusContent() {
     } catch (err) {
       console.error("Failed to add item to cart", err)
     }
-  }
+  }, [activeTableId])
 
   // Add Manual Item
   async function handleAddManualItem(e: React.FormEvent) {
@@ -487,7 +616,7 @@ function MenusContent() {
   }
 
   // Update Item Quantity
-  async function handleUpdateQuantity(itemId: string, action: 'increase' | 'decrease', currentItem?: CartItem) {
+  const handleUpdateQuantity = useCallback(async (itemId: string, action: 'increase' | 'decrease', currentItem?: CartItem) => {
     if (!activeTableId) return
 
     // If decreasing and quantity is 1, prompt user to cancel item or cancel whole bill
@@ -508,7 +637,7 @@ function MenusContent() {
     } catch (err) {
       console.error("Failed to update quantity", err)
     }
-  }
+  }, [activeTableId])
 
   // Delete / Remove Item
   async function handleDeleteItem(item: CartItem) {
@@ -809,113 +938,17 @@ function MenusContent() {
     const itemId = inCart?._id || (typeof inCart?.menuId === 'object' ? inCart?.menuId?._id : inCart?.menuId) || item._id
 
     return (
-      <div
+      <PosDishCard
         key={item._id}
-        onClick={() => {
-          if (!inCart) {
-            handleAddItem(item)
-          }
-        }}
-        className={`rounded-2xl p-3 sm:p-3.5 transition-all flex flex-col justify-between group h-36 relative select-none ${
-          qty > 0
-            ? "bg-red-50/30 border-2 border-[#e02424] shadow-xs ring-2 ring-red-500/10 cursor-default"
-            : isVegDish
-            ? "bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-emerald-500 hover:ring-2 hover:ring-emerald-100 cursor-pointer"
-            : "bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-red-400 hover:ring-2 hover:ring-red-100 cursor-pointer"
-        }`}
-      >
-        <div>
-          <div className="flex items-center justify-between gap-1.5 mb-1.5">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span
-                className={`w-3.5 h-3.5 rounded-xs border-2 flex items-center justify-center bg-white shrink-0 ${
-                  isVegDish ? "border-emerald-600" : "border-rose-700"
-                }`}
-                title={isVegDish ? "Pure Veg" : "Non-Veg"}
-              >
-                <span className={`w-1.5 h-1.5 rounded-full ${isVegDish ? "bg-emerald-600" : "bg-rose-700"}`} />
-              </span>
-              <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 truncate">
-                {item.category || "Special"}
-              </span>
-            </div>
-
-            {qty > 0 && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-[#e02424] text-white shadow-2xs shrink-0 animate-in zoom-in-75 duration-150">
-                <FiCheckCircle size={9} />
-                <span>{qty} In Order</span>
-              </span>
-            )}
-          </div>
-
-          <h3
-            className={`text-xs sm:text-[13px] font-bold leading-snug line-clamp-2 transition-colors ${
-              qty > 0 ? "text-slate-900 font-extrabold" : "text-slate-800 group-hover:text-slate-900"
-            }`}
-            title={item.name}
-          >
-            {item.name}
-          </h3>
-        </div>
-
-        <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100">
-          <div>
-            <span className="text-sm sm:text-base font-black text-slate-900 tracking-tight">
-              ₹{Number(item.price).toFixed(2)}
-            </span>
-          </div>
-
-          {qty > 0 ? (
-            <div
-              className="flex items-center bg-white rounded-lg p-0.5 border border-red-200 shadow-2xs shrink-0"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  if (inCart && inCart.quantity <= 1) {
-                    setCancelItemTarget(inCart)
-                  } else {
-                    handleUpdateQuantity(itemId, 'decrease', inCart || undefined)
-                  }
-                }}
-                className="w-6 h-6 flex items-center justify-center rounded hover:bg-red-50 text-slate-700 hover:text-[#e02424] transition active:scale-90 cursor-pointer"
-                title="Decrease or cancel dish"
-              >
-                <FiMinus size={11} />
-              </button>
-              <span className="w-5 text-center font-black text-[#e02424] text-xs">
-                {qty}
-              </span>
-              <button
-                type="button"
-                onClick={() => handleUpdateQuantity(itemId, 'increase', inCart || undefined)}
-                className="w-6 h-6 flex items-center justify-center rounded hover:bg-red-50 text-slate-700 hover:text-[#e02424] transition active:scale-90 cursor-pointer"
-                title="Increase quantity"
-              >
-                <FiPlus size={11} />
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                handleAddItem(item)
-              }}
-              className={`p-1.5 px-2.5 rounded-lg text-xs font-bold transition-all shadow-2xs flex items-center gap-1 cursor-pointer active:scale-95 shrink-0 ${
-                isVegDish
-                  ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white"
-                  : "bg-red-50 text-[#e02424] hover:bg-[#e02424] hover:text-white"
-              }`}
-              title="Add to order"
-            >
-              <FiPlus size={13} />
-              <span>Add</span>
-            </button>
-          )}
-        </div>
-      </div>
+        item={item}
+        isVegDish={isVegDish}
+        qty={qty}
+        inCart={inCart}
+        itemId={itemId}
+        onAddItem={handleAddItem}
+        onUpdateQuantity={handleUpdateQuantity}
+        onCancelItemTarget={setCancelItemTarget}
+      />
     )
   }
 

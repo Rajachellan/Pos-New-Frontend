@@ -87,8 +87,7 @@ function AddMenusPage() {
   }
 
   useEffect(() => {
-    getMenus()
-    getCategories()
+    Promise.allSettled([getMenus(), getCategories()])
   }, [])
 
   // Dynamic list of real hotel categories
