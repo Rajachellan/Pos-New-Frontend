@@ -1,7 +1,8 @@
 "use client"
 
-import React, { useEffect, useState, useMemo, useCallback, Suspense, useRef } from 'react'
+import React, { useEffect, useState, useMemo, useCallback, Suspense, useRef, useDeferredValue } from 'react'
 import api from '../../services/api'
+import { getCached, setCached, getSelectedBranchKey } from '../../services/posCache'
 import { AxiosError } from "axios"
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -39,19 +40,41 @@ const MENUS_CACHE_KEY = "pos_cached_menus_v1"
 
 function getInitialCachedMenus(): MenuItem[] {
   if (globalCachedMenus.length > 0) return globalCachedMenus
+  const unified = getCached<MenuItem[]>("menus")
+  if (Array.isArray(unified) && unified.length > 0) {
+    globalCachedMenus = unified.map((item) => ({ ...item, _isVeg: computeIsDishVeg(item) }))
+    return globalCachedMenus
+  }
   if (typeof window !== "undefined") {
     try {
       const stored = localStorage.getItem(MENUS_CACHE_KEY)
       if (stored) {
         const parsed = JSON.parse(stored)
         if (Array.isArray(parsed) && parsed.length > 0) {
-          globalCachedMenus = parsed
-          return parsed
+          globalCachedMenus = parsed.map((item: MenuItem) => ({ ...item, _isVeg: computeIsDishVeg(item) }))
+          return globalCachedMenus
         }
       }
     } catch {}
   }
   return []
+}
+
+function recalcOptimisticCart(items: CartItem[], gstEnabled: boolean, serviceCharge = 0, prevCart: CartData): CartData {
+  const subtotal = Math.round(
+    items.reduce((sum, it) => sum + (Number(it.price) || 0) * (Number(it.quantity) || 1), 0) * 100
+  ) / 100
+  const gstAmount = gstEnabled ? Math.round(subtotal * 0.05 * 100) / 100 : 0
+  const totalAmount = Math.max(0, Math.round((subtotal + gstAmount + serviceCharge) * 100) / 100)
+  return {
+    ...prevCart,
+    items,
+    subtotal,
+    gstEnabled,
+    gstAmount,
+    serviceCharge,
+    totalAmount,
+  }
 }
 
 // Fast detector for vegetarian dishes
@@ -246,24 +269,45 @@ function MenusContent() {
   const searchParams = useSearchParams()
   const tableId = searchParams.get("tableId")
 
-  // Instant hydration from cache so categories appear on frame 1 without delay
+  // Instant hydration from cache so categories, tables & cart appear on frame 1 without delay
+  const initialBranchKey = getSelectedBranchKey()
+  const initialCachedTables = useMemo(() => {
+    const cached = getCached<TableInfo[]>(`tables:${initialBranchKey}`)
+    return Array.isArray(cached) ? sortTablesNaturally<TableInfo>(cached) : []
+  }, [initialBranchKey])
+
   const [menuItems, setMenuItems] = useState<MenuItem[]>(() => getInitialCachedMenus())
-  const [table, setTable] = useState<TableInfo | null>(null)
-  const [allTables, setAllTables] = useState<TableInfo[]>([])
-  const [cart, setCart] = useState<CartData>({
-    items: [],
-    subtotal: 0,
-    gstEnabled: true,
-    gstAmount: 0,
-    serviceCharge: 0,
-    totalAmount: 0,
-    status: "PENDING",
+  const [table, setTable] = useState<TableInfo | null>(() => {
+    if (tableId) {
+      return initialCachedTables.find((t) => t._id === tableId) || initialCachedTables[0] || null
+    }
+    return initialCachedTables[0] || null
+  })
+  const [allTables, setAllTables] = useState<TableInfo[]>(() => initialCachedTables)
+  const [cart, setCart] = useState<CartData>(() => {
+    if (tableId) {
+      const cachedCart = getCached<CartData>(`cart:${tableId}`, 60 * 1000)
+      if (cachedCart && cachedCart.status !== "COMPLETED") {
+        return cachedCart
+      }
+    }
+    return {
+      items: [],
+      subtotal: 0,
+      gstEnabled: true,
+      gstAmount: 0,
+      serviceCharge: 0,
+      totalAmount: 0,
+      status: "PENDING",
+    }
   })
 
   const [search, setSearch] = useState("")
+  const deferredSearch = useDeferredValue(search)
   const [selectedCategory, setSelectedCategory] = useState("all")
   const [dietFilter, setDietFilter] = useState<"all" | "veg" | "non_veg" | "selected">("all")
   const [loading, setLoading] = useState(() => getInitialCachedMenus().length === 0)
+  const lastFetchedCartTableRef = useRef<string>("")
 
   // Modals
   const [showManualItemModal, setShowManualItemModal] = useState(false)
@@ -376,6 +420,7 @@ function MenusContent() {
         _isVeg: computeIsDishVeg(item),
       }))
       globalCachedMenus = processed
+      setCached("menus", processed)
       if (typeof window !== "undefined") {
         try {
           localStorage.setItem(MENUS_CACHE_KEY, JSON.stringify(processed))
@@ -390,10 +435,11 @@ function MenusContent() {
   // Fetch Tables
   async function fetchTables() {
     try {
-      const savedBranchId = typeof window !== 'undefined' ? localStorage.getItem('pos_selected_branch') : null
-      const branchQuery = savedBranchId && savedBranchId !== 'ALL' ? `?branchId=${savedBranchId}` : ''
+      const branchKey = getSelectedBranchKey()
+      const branchQuery = branchKey !== 'ALL' ? `?branchId=${branchKey}` : ''
       const res = await api.get(`/get/tables/branch${branchQuery}`)
       const list: TableInfo[] = Array.isArray(res?.data?.data) ? sortTablesNaturally<TableInfo>(res.data.data) : []
+      setCached(`tables:${branchKey}`, list)
       setAllTables(list)
       if (tableId) {
         const found = list.find((t: TableInfo) => t._id === tableId)
@@ -410,11 +456,12 @@ function MenusContent() {
   // Fetch Cart for Table
   async function fetchCart(targetTableId: string) {
     if (!targetTableId) return
+    lastFetchedCartTableRef.current = targetTableId
     try {
       const res = await api.get(`/get/cart/${targetTableId}`)
       if (res?.data?.data) {
         if (res.data.data.status === "COMPLETED") {
-          setCart({
+          const emptyCart: CartData = {
             tableId: targetTableId,
             items: [],
             subtotal: 0,
@@ -423,9 +470,12 @@ function MenusContent() {
             serviceCharge: 0,
             totalAmount: 0,
             status: "PENDING",
-          })
+          }
+          setCart(emptyCart)
+          setCached(`cart:${targetTableId}`, emptyCart, false)
         } else {
           setCart(res.data.data)
+          setCached(`cart:${targetTableId}`, res.data.data, false)
         }
       }
     } catch (err) {
@@ -460,9 +510,13 @@ function MenusContent() {
   // Active table ID
   const activeTableId = table?._id || tableId || ""
 
-  // When active table changes
+  // When active table changes (skip duplicate fetch if init() already fetched this exact tableId)
   useEffect(() => {
-    if (activeTableId) {
+    if (activeTableId && lastFetchedCartTableRef.current !== activeTableId) {
+      const cachedCart = getCached<CartData>(`cart:${activeTableId}`, 60 * 1000)
+      if (cachedCart && cachedCart.status !== "COMPLETED") {
+        setCart(cachedCart)
+      }
       fetchCart(activeTableId)
     }
   }, [activeTableId])
@@ -530,10 +584,10 @@ function MenusContent() {
     }
   }
 
-  // Filtered Menu Items
+  // Filtered Menu Items (uses deferredSearch so typing never lags)
   const filteredMenuItems = useMemo(() => {
     const selectedCategoryTrimmed = selectedCategory.trim().toLowerCase()
-    const searchTrimmed = search.trim().toLowerCase()
+    const searchTrimmed = deferredSearch.trim().toLowerCase()
 
     return menuItems.filter((item) => {
       const isVeg = isDishVeg(item)
@@ -557,18 +611,45 @@ function MenusContent() {
 
       return matchesCategory && matchesSearch
     })
-  }, [menuItems, selectedCategory, search, dietFilter, cartItemsMap])
+  }, [menuItems, selectedCategory, deferredSearch, dietFilter, cartItemsMap])
 
   // Partitioned lists for clean separate sections
   const vegDishes = useMemo(() => filteredMenuItems.filter((m) => isDishVeg(m)), [filteredMenuItems])
   const nonVegDishes = useMemo(() => filteredMenuItems.filter((m) => !isDishVeg(m)), [filteredMenuItems])
 
-  // Add Item to Order
+  // Add Item to Order (Instant 0ms Optimistic UI + background server sync)
   const handleAddItem = useCallback(async (menuItem: MenuItem) => {
     if (!activeTableId) {
       alert("Please select a dining table first.")
       return
     }
+
+    setCart((prev) => {
+      const existingIdx = prev.items.findIndex((it) => {
+        const mId = typeof it.menuId === "object" ? it.menuId?._id : it.menuId
+        return mId === menuItem._id
+      })
+      const nextItems =
+        existingIdx >= 0
+          ? prev.items.map((it, idx) =>
+              idx === existingIdx ? { ...it, quantity: it.quantity + 1 } : it
+            )
+          : [
+              ...prev.items,
+              {
+                _id: `opt_${menuItem._id}`,
+                menuId: menuItem._id,
+                name: menuItem.name,
+                price: menuItem.price,
+                quantity: 1,
+                isManual: false,
+                kitchenStatus: "NEW",
+              },
+            ]
+      const updated = recalcOptimisticCart(nextItems, prev.gstEnabled, prev.serviceCharge, prev)
+      setCached(`cart:${activeTableId}`, updated, false)
+      return updated
+    })
 
     try {
       const res = await api.post('/add/cart', {
@@ -578,9 +659,11 @@ function MenusContent() {
       })
       if (res?.data?.data) {
         setCart(res.data.data)
+        setCached(`cart:${activeTableId}`, res.data.data, false)
       }
     } catch (err) {
       console.error("Failed to add item to cart", err)
+      fetchCart(activeTableId)
     }
   }, [activeTableId])
 
@@ -615,7 +698,7 @@ function MenusContent() {
     }
   }
 
-  // Update Item Quantity
+  // Update Item Quantity (Instant 0ms Optimistic UI + background server sync)
   const handleUpdateQuantity = useCallback(async (itemId: string, action: 'increase' | 'decrease', currentItem?: CartItem) => {
     if (!activeTableId) return
 
@@ -625,35 +708,73 @@ function MenusContent() {
       return
     }
 
+    const delta = action === 'increase' ? 1 : -1
+    const targetMenuId = typeof currentItem?.menuId === 'object' ? currentItem.menuId?._id : currentItem?.menuId
+    const serverItemId = itemId.startsWith("opt_") && targetMenuId ? targetMenuId : itemId
+
+    setCart((prev) => {
+      const nextItems = prev.items
+        .map((it) => {
+          const mId = typeof it.menuId === 'object' ? it.menuId?._id : it.menuId
+          if (it._id === itemId || (targetMenuId && mId === targetMenuId)) {
+            const nextQty = it.quantity + delta
+            return nextQty > 0 ? { ...it, quantity: nextQty } : null
+          }
+          return it
+        })
+        .filter(Boolean) as CartItem[]
+      const updated = recalcOptimisticCart(nextItems, prev.gstEnabled, prev.serviceCharge, prev)
+      setCached(`cart:${activeTableId}`, updated, false)
+      return updated
+    })
+
     try {
       const res = await api.post('/update/quantity', {
         tableId: activeTableId,
-        itemId,
+        itemId: serverItemId,
         action,
       })
       if (res?.data?.data) {
         setCart(res.data.data)
+        setCached(`cart:${activeTableId}`, res.data.data, false)
       }
     } catch (err) {
       console.error("Failed to update quantity", err)
+      fetchCart(activeTableId)
     }
   }, [activeTableId])
 
-  // Delete / Remove Item
+  // Delete / Remove Item (Optimistic UI)
   async function handleDeleteItem(item: CartItem) {
     if (!activeTableId) return
+    const targetMenuId = typeof item.menuId === 'object' ? item.menuId?._id : item.menuId
+    setCancelItemTarget(null)
+
+    setCart((prev) => {
+      const nextItems = prev.items.filter((it) => {
+        const mId = typeof it.menuId === 'object' ? it.menuId?._id : it.menuId
+        if (item._id && it._id === item._id) return false
+        if (targetMenuId && mId === targetMenuId) return false
+        return true
+      })
+      const updated = recalcOptimisticCart(nextItems, prev.gstEnabled, prev.serviceCharge, prev)
+      setCached(`cart:${activeTableId}`, updated, false)
+      return updated
+    })
+
     try {
       const res = await api.post('/remove/cart', {
         tableId: activeTableId,
-        itemId: item._id,
-        menuId: typeof item.menuId === 'object' ? item.menuId?._id : item.menuId,
+        itemId: item._id?.startsWith("opt_") ? undefined : item._id,
+        menuId: targetMenuId,
       })
       if (res?.data?.data) {
         setCart(res.data.data)
+        setCached(`cart:${activeTableId}`, res.data.data, false)
       }
-      setCancelItemTarget(null)
     } catch (err) {
       console.error("Failed to remove item", err)
+      fetchCart(activeTableId)
     }
   }
 
@@ -696,19 +817,27 @@ function MenusContent() {
     }
   }
 
-  // Toggle GST
+  // Toggle GST (Optimistic UI)
   async function handleToggleGst() {
     if (!activeTableId) return
+    const nextGst = !cart.gstEnabled
+    setCart((prev) => {
+      const updated = recalcOptimisticCart(prev.items, nextGst, prev.serviceCharge, prev)
+      setCached(`cart:${activeTableId}`, updated, false)
+      return updated
+    })
     try {
       const res = await api.post('/toggle/gst', {
         tableId: activeTableId,
-        gstEnabled: !cart.gstEnabled,
+        gstEnabled: nextGst,
       })
       if (res?.data?.data) {
         setCart(res.data.data)
+        setCached(`cart:${activeTableId}`, res.data.data, false)
       }
     } catch (err) {
       console.error("Failed to toggle GST", err)
+      fetchCart(activeTableId)
     }
   }
 

@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useState, useMemo, useRef } from "react";
+import React, { useEffect, useState, useMemo, useRef, useDeferredValue } from "react";
 import Link from "next/link";
 import api from "../../services/api";
 import { getSocket } from "../../services/socket";
+import { getCached, setCached, getSelectedBranchKey } from "../../services/posCache";
 import { AxiosError } from "axios";
 import {
   FiPlus,
@@ -74,6 +75,10 @@ interface MenuItem {
 const MENUS_CACHE_KEY = "pos_cached_menus_v1";
 
 function getCachedMenuItems(): MenuItem[] {
+  const unified = getCached<MenuItem[]>("menus");
+  if (Array.isArray(unified) && unified.length > 0) {
+    return unified.filter((m: MenuItem) => m.availabilityStatus !== "UNAVAILABLE");
+  }
   if (typeof window !== "undefined") {
     try {
       const stored = localStorage.getItem(MENUS_CACHE_KEY);
@@ -89,8 +94,9 @@ function getCachedMenuItems(): MenuItem[] {
 }
 
 export default function TakeawayPage() {
-  const [orders, setOrders] = useState<TakeawayOrder[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialBranchKey = getSelectedBranchKey();
+  const [orders, setOrders] = useState<TakeawayOrder[]>(() => getCached<TakeawayOrder[]>(`takeaway:${initialBranchKey}`) || []);
+  const [loading, setLoading] = useState(() => !getCached<TakeawayOrder[]>(`takeaway:${initialBranchKey}`));
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"PREPARING" | "READY" | "ACTIVE" | "COMPLETED" | "ALL">("PREPARING");
   const [searchQuery, setSearchQuery] = useState("");
@@ -100,6 +106,7 @@ export default function TakeawayPage() {
   const [isNewOrderModalOpen, setIsNewOrderModalOpen] = useState(false);
   const [menuItems, setMenuItems] = useState<MenuItem[]>(() => getCachedMenuItems());
   const [menuSearch, setMenuSearch] = useState("");
+  const deferredMenuSearch = useDeferredValue(menuSearch);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [dietFilter, setDietFilter] = useState<"ALL" | "VEG" | "NON_VEG" | "IN_ORDER">("ALL");
   const [customerName, setCustomerName] = useState("");
@@ -117,17 +124,19 @@ export default function TakeawayPage() {
   const [settlePaymentMethod, setSettlePaymentMethod] = useState<"CASH" | "UPI" | "CARD">("CASH");
   const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
 
-  // Fetch Takeaway Orders
+  // Fetch Takeaway Orders (Stale-While-Revalidate)
   async function fetchOrders(silent = false) {
-    if (!silent) setLoading(true);
-    else setIsRefreshing(true);
+    const branchKey = getSelectedBranchKey();
+    const hasCached = Boolean(getCached<TakeawayOrder[]>(`takeaway:${branchKey}`));
+    if (!silent && !hasCached) setLoading(true);
+    else if (silent) setIsRefreshing(true);
 
     try {
-      const savedBranchId = typeof window !== "undefined" ? localStorage.getItem("pos_selected_branch") : null;
-      const branchQuery = savedBranchId && savedBranchId !== "ALL" ? `?branchId=${savedBranchId}` : "";
+      const branchQuery = branchKey !== "ALL" ? `?branchId=${branchKey}` : "";
       const res = await api.get(`/takeaway/orders${branchQuery}`);
       if (res?.data?.success && Array.isArray(res.data.data)) {
         setOrders(res.data.data);
+        setCached(`takeaway:${branchKey}`, res.data.data);
       }
     } catch (err) {
       console.error("Failed to load takeaway orders", err);
@@ -144,6 +153,7 @@ export default function TakeawayPage() {
       const list = Array.isArray(res?.data?.data) ? res.data.data : [];
       const available = list.filter((m: MenuItem) => m.availabilityStatus !== "UNAVAILABLE");
       setMenuItems(available);
+      setCached("menus", list);
       if (typeof window !== "undefined") {
         try {
           localStorage.setItem(MENUS_CACHE_KEY, JSON.stringify(list));
@@ -153,25 +163,6 @@ export default function TakeawayPage() {
       console.error("Failed to fetch menu items", err);
     }
   }
-
-  // Auto-resolve branch context
-  useEffect(() => {
-    async function initBranches() {
-      try {
-        const res = await api.get("/get/branch/role");
-        const list = res.data?.data || [];
-        const stored = typeof window !== "undefined" ? localStorage.getItem("pos_selected_branch") : null;
-        if (list.length === 1) {
-          localStorage.setItem("pos_selected_branch", list[0]._id);
-        } else if ((!stored || stored === "ALL") && list.length > 0) {
-          localStorage.setItem("pos_selected_branch", list[0]._id);
-        }
-      } catch (err) {
-        console.warn("Could not auto-resolve branch:", err);
-      }
-    }
-    initBranches();
-  }, []);
 
   useEffect(() => {
     fetchOrders();
@@ -557,9 +548,9 @@ export default function TakeawayPage() {
     return map;
   }, [cartItems]);
 
-  // Filtered menu items for POS catalog
+  // Filtered menu items for POS catalog (deferred search for lag-free typing)
   const filteredMenuItems = useMemo(() => {
-    const q = menuSearch.trim().toLowerCase();
+    const q = deferredMenuSearch.trim().toLowerCase();
 
     return menuItems.filter((item) => {
       if (dietFilter === "IN_ORDER" && !inCartMenuIds.has(item._id)) return false;
@@ -577,7 +568,7 @@ export default function TakeawayPage() {
         cat.toLowerCase().includes(q);
       return matchesCategory && matchesSearch;
     });
-  }, [menuItems, selectedCategory, menuSearch, dietFilter, inCartMenuIds]);
+  }, [menuItems, selectedCategory, deferredMenuSearch, dietFilter, inCartMenuIds]);
 
   // Partitioned lists for clean separate sections
   const vegDishes = useMemo(() => filteredMenuItems.filter((m) => isDishVeg(m)), [filteredMenuItems]);

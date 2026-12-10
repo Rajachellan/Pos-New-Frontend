@@ -15,6 +15,27 @@ export interface BranchReceiptInfo {
 }
 
 let memoryCachedReceiptInfo: Record<string, BranchReceiptInfo> = {};
+const RECEIPT_CACHE_STORAGE_KEY = "pos_receipt_branding_cache_v1";
+
+function saveReceiptCache(branchKey: string, info: BranchReceiptInfo) {
+  memoryCachedReceiptInfo[branchKey] = info;
+  if (typeof window !== "undefined") {
+    try {
+      const existing = JSON.parse(localStorage.getItem(RECEIPT_CACHE_STORAGE_KEY) || "{}");
+      existing[branchKey] = { data: info, ts: Date.now() };
+      localStorage.setItem(RECEIPT_CACHE_STORAGE_KEY, JSON.stringify(existing));
+    } catch {}
+  }
+}
+
+export function clearReceiptBrandingCache() {
+  memoryCachedReceiptInfo = {};
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.removeItem(RECEIPT_CACHE_STORAGE_KEY);
+    } catch {}
+  }
+}
 
 /**
  * Fetch branch receipt info for active branch, falling back to organization defaults
@@ -23,6 +44,18 @@ export async function getActiveBranchReceiptInfo(targetBranchId?: string): Promi
   const branchKey = targetBranchId || (typeof window !== "undefined" ? localStorage.getItem("pos_selected_branch") || "default" : "default");
   if (memoryCachedReceiptInfo[branchKey]) {
     return memoryCachedReceiptInfo[branchKey];
+  }
+
+  // Check persistent localStorage cache (valid for 10 minutes)
+  if (typeof window !== "undefined") {
+    try {
+      const storedMap = JSON.parse(localStorage.getItem(RECEIPT_CACHE_STORAGE_KEY) || "{}");
+      const entry = storedMap[branchKey];
+      if (entry && entry.data && Date.now() - entry.ts < 10 * 60 * 1000) {
+        memoryCachedReceiptInfo[branchKey] = entry.data;
+        return entry.data;
+      }
+    } catch {}
   }
 
   const fallbackInfo: BranchReceiptInfo = {
@@ -89,6 +122,7 @@ export async function getActiveBranchReceiptInfo(targetBranchId?: string): Promi
         if (resolved.logoUrl && typeof window !== "undefined") {
           localStorage.setItem("pos_terminal_settings", JSON.stringify(resolved));
         }
+        saveReceiptCache(branchKey, resolved);
         return resolved;
       }
     } catch (err) {
@@ -123,6 +157,7 @@ export async function getActiveBranchReceiptInfo(targetBranchId?: string): Promi
         if (resolved.logoUrl && typeof window !== "undefined") {
           localStorage.setItem("pos_terminal_settings", JSON.stringify(resolved));
         }
+        saveReceiptCache(branchKey, resolved);
         return resolved;
       }
     }
@@ -157,6 +192,7 @@ export async function getActiveBranchReceiptInfo(targetBranchId?: string): Promi
         if (resolved.logoUrl && typeof window !== "undefined") {
           localStorage.setItem("pos_terminal_settings", JSON.stringify(resolved));
         }
+        saveReceiptCache(branchKey, resolved);
         return resolved;
       }
     }
@@ -169,7 +205,7 @@ export async function getActiveBranchReceiptInfo(targetBranchId?: string): Promi
     const orgRes = await api.get("/organizations/profile");
     if (orgRes.data?.success && orgRes.data.data?.organization) {
       const org = orgRes.data.data.organization;
-      return {
+      const resolved: BranchReceiptInfo = {
         branchName: org.name || fallbackInfo.branchName,
         logoUrl: org.logoUrl || fallbackInfo.logoUrl,
         address: org.address || fallbackInfo.address,
@@ -178,11 +214,14 @@ export async function getActiveBranchReceiptInfo(targetBranchId?: string): Promi
         receiptFooter: fallbackInfo.receiptFooter,
         orgName: org.name || fallbackInfo.orgName,
       };
+      saveReceiptCache(branchKey, resolved);
+      return resolved;
     }
   } catch (e) {
     // Return fallback
   }
 
+  saveReceiptCache(branchKey, fallbackInfo);
   return fallbackInfo;
 }
 

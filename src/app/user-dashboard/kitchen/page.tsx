@@ -1,9 +1,10 @@
 "use client"
 
-import { useEffect, useMemo, useState, useCallback } from "react"
+import React, { useEffect, useMemo, useState, useCallback } from "react"
 import { AxiosError } from "axios"
 import { motion, AnimatePresence } from "framer-motion"
 import Link from "next/link"
+import { getCached, setCached, getSelectedBranchKey } from "../../services/posCache"
 import {
   FiClock,
   FiRefreshCw,
@@ -98,27 +99,41 @@ function getOrderBranchId(order: KitchenOrder): string | null {
   return null
 }
 
-export default function KitchenPage() {
-  const [allOrders, setAllOrders] = useState<KitchenOrder[]>([])
-  const [selectedStatus, setSelectedStatus] = useState<TabStatus>("ALL")
-  const [branches, setBranches] = useState<BranchInfo[]>([])
-  const [selectedBranchId, setSelectedBranchId] = useState<string>("ALL")
-  const [loading, setLoading] = useState(true)
-  const [updatingOrder, setUpdatingOrder] = useState<string | null>(null)
+// Isolated 1-second clock so the entire KDS board does not re-render every second
+const KitchenLiveClock = React.memo(function KitchenLiveClock() {
   const [currentTime, setCurrentTime] = useState<string>("")
-  const [branchDropdownOpen, setBranchDropdownOpen] = useState(false)
-  const [toggledItems, setToggledItems] = useState<Record<string, boolean>>({})
 
-  // Live timer
   useEffect(() => {
-    const timer = setInterval(() => {
-      const now = new Date()
+    const tick = () => {
       setCurrentTime(
-        now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+        new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
       )
-    }, 1000)
+    }
+    tick()
+    const timer = setInterval(tick, 1000)
     return () => clearInterval(timer)
   }, [])
+
+  return (
+    <div className="bg-black/40 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-gray-800 text-right">
+      <p className="text-[10px] uppercase font-bold tracking-widest text-gray-400">Live Clock</p>
+      <p className="text-base font-mono font-bold text-white tracking-wider">
+        {currentTime || "12:00:00 PM"}
+      </p>
+    </div>
+  )
+})
+
+export default function KitchenPage() {
+  const initialBranchId = getSelectedBranchKey()
+  const [allOrders, setAllOrders] = useState<KitchenOrder[]>(() => getCached<KitchenOrder[]>(`kitchen:${initialBranchId}`) || [])
+  const [selectedStatus, setSelectedStatus] = useState<TabStatus>("ALL")
+  const [branches, setBranches] = useState<BranchInfo[]>(() => getCached<BranchInfo[]>("branches:role") || [])
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(initialBranchId)
+  const [loading, setLoading] = useState(() => !getCached<KitchenOrder[]>(`kitchen:${initialBranchId}`))
+  const [updatingOrder, setUpdatingOrder] = useState<string | null>(null)
+  const [branchDropdownOpen, setBranchDropdownOpen] = useState(false)
+  const [toggledItems, setToggledItems] = useState<Record<string, boolean>>({})
 
   // Load branches
   useEffect(() => {
@@ -127,6 +142,7 @@ export default function KitchenPage() {
         const res = await api.get("/get/branch/role")
         const list: BranchInfo[] = res.data?.data || []
         setBranches(list)
+        setCached("branches:role", list)
         const storedBranch = typeof window !== "undefined" ? localStorage.getItem("pos_selected_branch") : null
         if (list.length === 1) {
           setSelectedBranchId(list[0]._id)
@@ -151,10 +167,12 @@ export default function KitchenPage() {
     return () => window.removeEventListener("pos_branch_changed", handleBranchChange)
   }, [])
 
-  // Fetch ALL active kitchen orders
+  // Fetch ALL active kitchen orders (Stale-While-Revalidate)
   const fetchKitchenOrders = useCallback(async (silent = false) => {
+    const cacheKey = `kitchen:${selectedBranchId || "ALL"}`
+    const hasCached = Boolean(getCached<KitchenOrder[]>(cacheKey))
     try {
-      if (!silent) setLoading(true)
+      if (!silent && !hasCached) setLoading(true)
       const bParam = selectedBranchId && selectedBranchId !== "ALL" ? `?branchId=${selectedBranchId}` : ""
       const response = await api.get(`/kitchen/orders${bParam}`)
       const rawOrders: KitchenOrder[] = response.data?.data || []
@@ -178,7 +196,9 @@ export default function KitchenPage() {
       })
 
       // Filter out SERVED / COMPLETED
-      setAllOrders(normalized.filter(o => o.kitchenStatus !== "SERVED" && o.status !== "COMPLETED"))
+      const filtered = normalized.filter(o => o.kitchenStatus !== "SERVED" && o.status !== "COMPLETED")
+      setAllOrders(filtered)
+      setCached(cacheKey, filtered)
     } catch (error) {
       const axiosError = error as AxiosError<{ message?: string }>
       if (!silent) console.error(axiosError.response?.data?.message || axiosError.message)
@@ -223,10 +243,10 @@ export default function KitchenPage() {
     socket.on("kot_received", handleKotReceived)
     socket.on("order_updated", handleOrderUpdated)
 
-    // 4-second polling fallback
+    // Smart polling fallback: 10s when real-time socket is connected, 4s if disconnected
     const interval = setInterval(() => {
       fetchKitchenOrders(true)
-    }, 4000)
+    }, socket.connected ? 10000 : 4000)
 
     return () => {
       socket.off("connect", handleConnect)
@@ -329,11 +349,21 @@ export default function KitchenPage() {
       targetStatus ||
       (currentKStatus === "NEW" ? "PREPARING" : "READY")
 
+    // Optimistically update UI immediately (0ms perceived latency)
+    setAllOrders((prev) =>
+      nextStatus === "SERVED"
+        ? prev.filter((o) => o._id !== order._id)
+        : prev.map((o) =>
+            o._id === order._id ? { ...o, kitchenStatus: nextStatus, status: nextStatus } : o
+          )
+    )
+
     try {
       setUpdatingOrder(order._id)
       await api.patch(`/orders/${order._id}/status`, { status: nextStatus })
-      await fetchKitchenOrders(true)
+      fetchKitchenOrders(true)
     } catch (error) {
+      fetchKitchenOrders(true)
       const axiosError = error as AxiosError<{ message?: string }>
       alert(
         axiosError.response?.data?.message ||
@@ -457,12 +487,7 @@ export default function KitchenPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="bg-black/40 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-gray-800 text-right">
-              <p className="text-[10px] uppercase font-bold tracking-widest text-gray-400">Live Clock</p>
-              <p className="text-base font-mono font-bold text-white tracking-wider">
-                {currentTime || "12:00:00 PM"}
-              </p>
-            </div>
+            <KitchenLiveClock />
 
             <Link
               href="/user-dashboard/tables"

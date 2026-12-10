@@ -8,6 +8,7 @@ import { AxiosError } from 'axios'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuth } from '../context/AuthContext'
 import { sortTablesNaturally } from '../utils/tableSort'
+import { getCached, setCached, getSelectedBranchKey } from '../services/posCache'
 import {
   FiRefreshCw,
   FiGrid,
@@ -83,18 +84,53 @@ interface BranchData {
   address?: string
 }
 
+// Isolated 1-second clock so the entire dashboard doesn't re-render every second!
+const DashboardLiveClock = React.memo(function DashboardLiveClock() {
+  const [currentTime, setCurrentTime] = useState<string>('')
+
+  useEffect(() => {
+    const updateClock = () => {
+      setCurrentTime(
+        new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      )
+    }
+    updateClock()
+    const timer = setInterval(updateClock, 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  return (
+    <div className="bg-black/30 backdrop-blur-md px-4 py-2.5 rounded-xl border border-white/10 text-right">
+      <p className="text-[10px] uppercase font-bold tracking-widest text-red-200/80">Live Time</p>
+      <p className="text-base font-mono font-bold text-white tracking-wider">
+        {currentTime || '12:00:00 PM'}
+      </p>
+    </div>
+  )
+})
+
 export default function UserDashboardPage() {
   const { user: authUser, isAdmin, isManager, isStaff, isSuperAdmin } = useAuth()
-  const [tables, setTables] = useState<TableData[]>([])
-  const [areas, setAreas] = useState<AreaData[]>([])
-  const [kitchenOrders, setKitchenOrders] = useState<KitchenOrder[]>([])
-  const [user, setUser] = useState<UserData | null>(null)
-  const [branch, setBranch] = useState<BranchData | null>(null)
-  
-  const [loading, setLoading] = useState<boolean>(true)
+  const initialBranchKey = getSelectedBranchKey()
+  const [tables, setTables] = useState<TableData[]>(() => {
+    const cached = getCached<TableData[]>(`tables:${initialBranchKey}`)
+    return cached ? sortTablesNaturally(cached) : []
+  })
+  const [areas, setAreas] = useState<AreaData[]>(() => getCached<AreaData[]>(`areas:${initialBranchKey}`) || [])
+  const [kitchenOrders, setKitchenOrders] = useState<KitchenOrder[]>(() => getCached<KitchenOrder[]>(`kitchen:${initialBranchKey}`) || [])
+  const [branch, setBranch] = useState<BranchData | null>(() => {
+    const cachedBranches = getCached<BranchData[]>('branches:role') || []
+    return initialBranchKey !== 'ALL'
+      ? cachedBranches.find((b) => b._id === initialBranchKey) || cachedBranches[0] || null
+      : cachedBranches[0] || null
+  })
+
+  const [loading, setLoading] = useState<boolean>(() => {
+    const cachedTables = getCached<TableData[]>(`tables:${initialBranchKey}`)
+    return !cachedTables || cachedTables.length === 0
+  })
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false)
   const [selectedArea, setSelectedArea] = useState<string>('ALL')
-  const [currentTime, setCurrentTime] = useState<string>('')
 
   // Compute time-of-day greeting
   const greeting = useMemo(() => {
@@ -104,56 +140,44 @@ export default function UserDashboardPage() {
     return 'Good Evening'
   }, [])
 
-  // Format live current time
-  useEffect(() => {
-    const updateClock = () => {
-      const now = new Date()
-      setCurrentTime(
-        now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-      )
-    }
-    updateClock()
-    const timer = setInterval(updateClock, 1000)
-    return () => clearInterval(timer)
-  }, [])
-
-  // Fetch all dashboard metrics
+  // Fetch all dashboard metrics (Stale-While-Revalidate)
   const fetchDashboardData = async (showRefreshSpinner = false) => {
+    const branchKey = getSelectedBranchKey()
+    const hasCached = Boolean(getCached<TableData[]>(`tables:${branchKey}`))
     if (showRefreshSpinner) setIsRefreshing(true)
-    else setLoading(true)
+    else if (!hasCached) setLoading(true)
 
-    const savedBranchId = typeof window !== 'undefined' ? localStorage.getItem('pos_selected_branch') : null
-    const branchQuery = savedBranchId && savedBranchId !== 'ALL' ? `?branchId=${savedBranchId}` : ''
+    const branchQuery = branchKey !== 'ALL' ? `?branchId=${branchKey}` : ''
 
     try {
-      const [tablesRes, areasRes, kitchenRes, userRes, branchRes] = await Promise.allSettled([
+      const [tablesRes, areasRes, kitchenRes, branchRes] = await Promise.allSettled([
         api.get(`/get/tables/branch${branchQuery}`),
         api.get(`/get/area/branch${branchQuery}`),
         api.get(`/kitchen/orders${branchQuery}`),
-        api.get('/user/get'),
         api.get('/get/branch/role')
       ])
 
       if (tablesRes.status === 'fulfilled' && Array.isArray(tablesRes.value?.data?.data)) {
-        setTables(sortTablesNaturally(tablesRes.value.data.data))
+        const sorted = sortTablesNaturally<TableData>(tablesRes.value.data.data)
+        setTables(sorted)
+        setCached(`tables:${branchKey}`, sorted)
       }
 
       if (areasRes.status === 'fulfilled' && Array.isArray(areasRes.value?.data?.data)) {
         setAreas(areasRes.value.data.data)
+        setCached(`areas:${branchKey}`, areasRes.value.data.data)
       }
 
       if (kitchenRes.status === 'fulfilled' && Array.isArray(kitchenRes.value?.data?.data)) {
         setKitchenOrders(kitchenRes.value.data.data)
-      }
-
-      if (userRes.status === 'fulfilled' && userRes.value?.data?.data) {
-        setUser(userRes.value.data.data)
+        setCached(`kitchen:${branchKey}`, kitchenRes.value.data.data)
       }
 
       if (branchRes.status === 'fulfilled' && Array.isArray(branchRes.value?.data?.data)) {
         const branchList = branchRes.value.data.data
-        const chosen = savedBranchId
-          ? branchList.find((b: any) => b._id === savedBranchId) || branchList[0]
+        setCached('branches:role', branchList)
+        const chosen = branchKey !== 'ALL'
+          ? branchList.find((b: any) => b._id === branchKey) || branchList[0]
           : branchList[0]
         setBranch(chosen || null)
       }
@@ -276,27 +300,27 @@ export default function UserDashboardPage() {
     },
     isAdmin()
       ? {
-          title: 'Admin Control Center',
-          subtitle: 'Branch & User setup',
-          description: 'Configure branches, define floor areas, user accounts, and roles.',
-          href: '/admin-dashboard',
-          icon: RiShieldUserLine,
-          badgeText: 'Admin Only',
-          badgeColor: 'bg-purple-100 text-purple-800 border-purple-200',
-          gradient: 'from-gray-800 to-gray-950',
-          shadowColor: 'hover:shadow-gray-700/20'
-        }
+        title: 'Admin Control Center',
+        subtitle: 'Branch & User setup',
+        description: 'Configure branches, define floor areas, user accounts, and roles.',
+        href: '/admin-dashboard',
+        icon: RiShieldUserLine,
+        badgeText: 'Admin Only',
+        badgeColor: 'bg-purple-100 text-purple-800 border-purple-200',
+        gradient: 'from-gray-800 to-gray-950',
+        shadowColor: 'hover:shadow-gray-700/20'
+      }
       : {
-          title: 'Menu Management',
-          subtitle: 'Dishes & Categories',
-          description: 'Manage menu items, prices, active dishes, and item categories.',
-          href: '/user-dashboard/menu-management',
-          icon: MdOutlineRestaurantMenu,
-          badgeText: 'Operations',
-          badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
-          gradient: 'from-amber-600 to-rose-600',
-          shadowColor: 'hover:shadow-amber-500/20'
-        }
+        title: 'Menu Management',
+        subtitle: 'Dishes & Categories',
+        description: 'Manage menu items, prices, active dishes, and item categories.',
+        href: '/user-dashboard/menu-management',
+        icon: MdOutlineRestaurantMenu,
+        badgeText: 'Operations',
+        badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
+        gradient: 'from-amber-600 to-rose-600',
+        shadowColor: 'hover:shadow-amber-500/20'
+      }
   ]
 
   return (
@@ -328,7 +352,7 @@ export default function UserDashboardPage() {
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight font-playfair drop-shadow-xs">
-              {greeting}, {authUser?.name ?? user?.name ?? 'Team'}!
+              {greeting}, {authUser?.name ?? 'Team'}!
             </h1>
             <p className="text-sm text-red-100/90 max-w-xl leading-relaxed">
               Welcome to your live operational portal. Monitor active floor tables, real-time kitchen orders, and floor seating availability at a glance.
@@ -337,12 +361,7 @@ export default function UserDashboardPage() {
 
           {/* Quick Action CTA & Clock */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 shrink-0">
-            <div className="bg-black/30 backdrop-blur-md px-4 py-2.5 rounded-xl border border-white/10 text-right">
-              <p className="text-[10px] uppercase font-bold tracking-widest text-red-200/80">Live Time</p>
-              <p className="text-base font-mono font-bold text-white tracking-wider">
-                {currentTime || '12:00:00 PM'}
-              </p>
-            </div>
+            <DashboardLiveClock />
 
             <button
               onClick={() => fetchDashboardData(true)}
@@ -554,11 +573,10 @@ export default function UserDashboardPage() {
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
             <button
               onClick={() => setSelectedArea('ALL')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${
-                selectedArea === 'ALL'
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${selectedArea === 'ALL'
                   ? 'bg-[#9b1c1c] text-white shadow-xs'
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
+                }`}
             >
               All Areas ({tables.length})
             </button>
@@ -566,11 +584,10 @@ export default function UserDashboardPage() {
               <button
                 key={area._id}
                 onClick={() => setSelectedArea(area._id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${
-                  selectedArea === area._id
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${selectedArea === area._id
                     ? 'bg-[#9b1c1c] text-white shadow-xs'
                     : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
+                  }`}
               >
                 {area.areaName}
               </button>
@@ -608,11 +625,10 @@ export default function UserDashboardPage() {
               return (
                 <div
                   key={t._id}
-                  className={`group relative flex flex-col justify-between rounded-xl p-4 border transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${
-                    isAvailable
+                  className={`group relative flex flex-col justify-between rounded-xl p-4 border transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${isAvailable
                       ? 'bg-emerald-50/40 border-emerald-200 hover:border-emerald-400'
                       : 'bg-rose-50/40 border-rose-200 hover:border-rose-400'
-                  }`}
+                    }`}
                 >
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -620,9 +636,8 @@ export default function UserDashboardPage() {
                         {t.areaName?.areaName ?? 'Main Floor'}
                       </span>
                       <span
-                        className={`h-2.5 w-2.5 rounded-full ${
-                          isAvailable ? 'bg-emerald-500 shadow-xs shadow-emerald-400' : 'bg-rose-500 shadow-xs shadow-rose-400 animate-pulse'
-                        }`}
+                        className={`h-2.5 w-2.5 rounded-full ${isAvailable ? 'bg-emerald-500 shadow-xs shadow-emerald-400' : 'bg-rose-500 shadow-xs shadow-rose-400 animate-pulse'
+                          }`}
                       />
                     </div>
 
@@ -633,11 +648,10 @@ export default function UserDashboardPage() {
 
                   <div className="mt-3 pt-2.5 border-t border-gray-200/60 flex items-center justify-between">
                     <span
-                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md ${
-                        isAvailable
+                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md ${isAvailable
                           ? 'bg-emerald-100 text-emerald-800'
                           : 'bg-rose-100 text-rose-800'
-                      }`}
+                        }`}
                     >
                       {isAvailable ? 'Available' : 'Occupied'}
                     </span>
@@ -731,11 +745,10 @@ export default function UserDashboardPage() {
 
                   <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
                     <span
-                      className={`text-xs font-bold px-3 py-1 rounded-full ${
-                        order.orderStatus === 'PREPARING'
+                      className={`text-xs font-bold px-3 py-1 rounded-full ${order.orderStatus === 'PREPARING'
                           ? 'bg-amber-100 text-amber-800 border border-amber-200'
                           : 'bg-rose-100 text-rose-800 border border-rose-200'
-                      }`}
+                        }`}
                     >
                       {order.orderStatus}
                     </span>
@@ -760,7 +773,7 @@ export default function UserDashboardPage() {
             <div className="mt-5 space-y-4 text-xs">
               <div className="flex justify-between items-center py-2 border-b border-gray-800/60">
                 <span className="text-gray-400">Current User:</span>
-                <span className="font-semibold text-white">{authUser?.name ?? user?.name ?? 'Staff User'}</span>
+                <span className="font-semibold text-white">{authUser?.name ?? 'Staff User'}</span>
               </div>
 
               <div className="flex justify-between items-center py-2 border-b border-gray-800/60">
@@ -769,10 +782,10 @@ export default function UserDashboardPage() {
                   {isSuperAdmin()
                     ? 'Super Admin'
                     : isAdmin()
-                    ? 'Admin'
-                    : isManager()
-                    ? 'Manager'
-                    : 'Staff'}
+                      ? 'Admin'
+                      : isManager()
+                        ? 'Manager'
+                        : 'Staff'}
                 </span>
               </div>
 
@@ -813,4 +826,4 @@ export default function UserDashboardPage() {
       </div>
     </div>
   )
-}
+}

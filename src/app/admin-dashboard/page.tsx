@@ -18,17 +18,31 @@ import {
 import { FaRupeeSign } from 'react-icons/fa'
 import api from '../services/api'
 import { useAuth } from '@/src/app/context/AuthContext'
+import { getCached, setCached } from '../services/posCache'
 
 export default function AdminOverviewPage() {
   const { user, organizationName, isSuperAdmin } = useAuth()
-  const [stats, setStats] = useState({
-    branches: 0,
-    areas: 0,
-    tables: 0,
-    menus: 0,
-    revenue: 0,
-    totalOrders: 0,
-    loading: true,
+  const [stats, setStats] = useState(() => {
+    const cached = getCached<{
+      branches: number
+      areas: number
+      tables: number
+      menus: number
+      revenue: number
+      totalOrders: number
+    }>('admin:overview_stats')
+    if (cached) {
+      return { ...cached, loading: false }
+    }
+    return {
+      branches: 0,
+      areas: 0,
+      tables: 0,
+      menus: 0,
+      revenue: 0,
+      totalOrders: 0,
+      loading: true,
+    }
   })
 
   useEffect(() => {
@@ -43,16 +57,20 @@ export default function AdminOverviewPage() {
         ])
 
         const orderData = ordersRes.status === 'fulfilled' ? ordersRes.value.data : null
-
-        setStats({
+        const nextStats = {
           branches: branchRes.status === 'fulfilled' && branchRes.value.data.data ? branchRes.value.data.data.length : 0,
           areas: areaRes.status === 'fulfilled' && areaRes.value.data.data ? areaRes.value.data.data.length : 0,
           tables: tableRes.status === 'fulfilled' && tableRes.value.data.data ? tableRes.value.data.data.length : 0,
           menus: menuRes.status === 'fulfilled' && menuRes.value.data.data ? menuRes.value.data.data.length : 0,
           revenue: orderData?.summary?.totalRevenue || 0,
           totalOrders: orderData?.summary?.totalOrders || 0,
-          loading: false,
-        })
+        }
+
+        if (menuRes.status === 'fulfilled' && Array.isArray(menuRes.value.data?.data)) {
+          setCached('menus', menuRes.value.data.data)
+        }
+        setCached('admin:overview_stats', nextStats)
+        setStats({ ...nextStats, loading: false })
       } catch (err) {
         setStats((prev) => ({ ...prev, loading: false }))
       }

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import api from '../../services/api'
+import { getCached, setCached, getSelectedBranchKey } from '../../services/posCache'
 import { AxiosError } from 'axios'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -41,8 +42,9 @@ interface Room {
 
 export default function RoomsPage() {
   const router = useRouter()
-  const [rooms, setRooms] = useState<Room[]>([])
-  const [loading, setLoading] = useState(true)
+  const initialBranchKey = getSelectedBranchKey()
+  const [rooms, setRooms] = useState<Room[]>(() => getCached<Room[]>(`rooms:${initialBranchKey}`) || [])
+  const [loading, setLoading] = useState(() => !getCached<Room[]>(`rooms:${initialBranchKey}`))
   const [isRefreshing, setIsRefreshing] = useState(false)
 
   // Modals
@@ -68,11 +70,14 @@ export default function RoomsPage() {
   const [checkoutPaymentMethod, setCheckoutPaymentMethod] = useState('CASH')
 
   async function fetchRooms() {
+    const branchKey = getSelectedBranchKey()
+    const hasCached = Boolean(getCached<Room[]>(`rooms:${branchKey}`))
     try {
-      setLoading(true)
+      if (!hasCached) setLoading(true)
       const res = await api.get('/rooms')
       if (res?.data?.data) {
         setRooms(res.data.data)
+        setCached(`rooms:${branchKey}`, res.data.data)
       }
     } catch (err) {
       console.error('Failed to load rooms', err)

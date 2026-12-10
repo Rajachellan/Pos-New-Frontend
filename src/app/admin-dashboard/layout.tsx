@@ -37,11 +37,11 @@ export default function AdminDashboardLayout({
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-50/70 font-sans antialiased text-slate-800 relative">
+    <div className="flex h-screen overflow-hidden bg-slate-50/70 font-sans antialiased text-slate-800 relative">
       <Sidebar mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} />
-      <div className="flex flex-1 flex-col min-w-0 overflow-x-hidden">
+      <div className="flex flex-1 flex-col min-w-0 h-screen overflow-hidden">
         <Navbar onToggleMobileMenu={() => setMobileOpen(!mobileOpen)} />
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex-1 overflow-y-auto overflow-x-clip">
           {children}
         </main>
       </div>

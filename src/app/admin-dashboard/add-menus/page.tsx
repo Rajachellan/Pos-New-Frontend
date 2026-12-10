@@ -1,7 +1,8 @@
 "use client"
 
-import React, { useEffect, useState, useMemo } from 'react'
+import React, { useEffect, useState, useMemo, useDeferredValue } from 'react'
 import api from '../../services/api'
+import { getCached, setCached } from '../../services/posCache'
 import { AxiosError } from 'axios'
 import { PiForkKnifeBold } from 'react-icons/pi'
 import {
@@ -45,9 +46,13 @@ function AddMenusPage() {
   const [price, setPrice] = useState<number | undefined>(undefined)
   const [foodType, setFoodType] = useState<string>('NON_VEG')
   const [loading, setLoading] = useState<boolean>(false)
-  const [menuDatas, setMenuDatas] = useState<Menu[]>([])
-  const [serverCategories, setServerCategories] = useState<string[]>([])
+  const [menuDatas, setMenuDatas] = useState<Menu[]>(() => getCached<Menu[]>('menus') || [])
+  const [serverCategories, setServerCategories] = useState<string[]>(() => {
+    const cachedCats = getCached<any[]>('categories')
+    return Array.isArray(cachedCats) ? cachedCats.map((c: any) => c.name || c) : []
+  })
   const [searchQuery, setSearchQuery] = useState<string>('')
+  const deferredSearchQuery = useDeferredValue(searchQuery)
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('ALL')
   const [dietFilter, setDietFilter] = useState<'ALL' | 'VEG' | 'NON_VEG'>('ALL')
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
@@ -69,6 +74,7 @@ function AddMenusPage() {
     try {
       const res = await api.get('/get/categories')
       if (res.data?.success && Array.isArray(res.data.data)) {
+        setCached('categories', res.data.data)
         const catNames = res.data.data.map((c: any) => c.name || c)
         setServerCategories(catNames)
       }
@@ -80,7 +86,9 @@ function AddMenusPage() {
   async function getMenus() {
     try {
       const res = await api.get('/get/menus')
-      setMenuDatas(res.data.data || [])
+      const list = res.data.data || []
+      setMenuDatas(list)
+      setCached('menus', list)
     } catch (err) {
       console.error(err)
     }
@@ -301,24 +309,40 @@ function AddMenusPage() {
     }
   }
 
-  const filteredMenus = menuDatas.filter((menu) => {
-    const isVeg = isDishVeg(menu)
-    if (dietFilter === 'VEG' && !isVeg) return false
-    if (dietFilter === 'NON_VEG' && isVeg) return false
+  // Precompute category counts in O(N) instead of filtering 459+ items inside each pill
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const m of menuDatas) {
+      const cat = m.category?.trim().toUpperCase()
+      if (cat) counts[cat] = (counts[cat] || 0) + 1
+    }
+    return counts
+  }, [menuDatas])
 
-    const matchesSearch =
-      menu.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      menu.category.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredMenus = useMemo(() => {
+    const q = deferredSearchQuery.trim().toLowerCase()
+    const selCat = selectedCategoryFilter.toUpperCase()
+    return menuDatas.filter((menu) => {
+      const isVeg = isDishVeg(menu)
+      if (dietFilter === 'VEG' && !isVeg) return false
+      if (dietFilter === 'NON_VEG' && isVeg) return false
 
-    const matchesCategoryFilter =
-      selectedCategoryFilter === 'ALL' ||
-      menu.category?.toUpperCase() === selectedCategoryFilter.toUpperCase()
+      const matchesCategoryFilter =
+        selCat === 'ALL' ||
+        menu.category?.toUpperCase() === selCat
 
-    return matchesSearch && matchesCategoryFilter
-  })
+      if (!matchesCategoryFilter) return false
+      if (!q) return true
+
+      return (
+        menu.name.toLowerCase().includes(q) ||
+        menu.category.toLowerCase().includes(q)
+      )
+    })
+  }, [menuDatas, dietFilter, deferredSearchQuery, selectedCategoryFilter])
 
   return (
-    <div className="p-6 lg:p-10 max-w-7xl mx-auto space-y-8">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-[1500px] mx-auto space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div className="flex items-center gap-4">
@@ -433,7 +457,7 @@ function AddMenusPage() {
               ) : (
                 <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto pr-1">
                   {allAvailableCategories.map((cat) => {
-                    const count = menuDatas.filter((m) => m.category?.toUpperCase() === cat).length
+                    const count = categoryCounts[cat] || 0
                     return (
                       <div
                         key={cat}
@@ -602,19 +626,19 @@ function AddMenusPage() {
         </div>
       )}
 
-      {/* Main Grid: Form Left, Menu List Right */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Column: Form & Live Dish Preview Card */}
-        <div className="lg:col-span-5 lg:sticky lg:top-6 lg:self-start space-y-6 max-h-[calc(100vh-4rem)] overflow-y-auto pr-1">
-          <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-5">
+      {/* Main Grid: Fixed/Sticky Form Left, Scrollable Menu Catalog Right */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        {/* Left Column: Fixed/Sticky Form & Live Dish Preview Card */}
+        <div className="lg:col-span-4 xl:col-span-4 lg:sticky lg:top-5 lg:self-start space-y-4 lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto scrollbar-none pb-2">
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
             <div className="border-b border-slate-100 pb-3">
-              <h2 className="text-lg font-bold text-slate-900">Add Menu Dish</h2>
+              <h2 className="text-base font-bold text-slate-900">Add Menu Dish</h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Assign a food product to a category and set its individual selling price.
+                Assign a food product to a category and set its selling price.
               </p>
             </div>
 
-            <form onSubmit={addMenusFun} className="space-y-4">
+            <form onSubmit={addMenusFun} className="space-y-3.5">
               {/* Step 1: Category Selection */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
@@ -762,18 +786,18 @@ function AddMenusPage() {
           </div>
 
           {/* Live Preview Card */}
-          <div className="rounded-3xl border border-purple-100 bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 p-6 text-white shadow-xl space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-purple-300">
-                Live Dish Preview Card
+          <div className="rounded-3xl border border-purple-100 bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 p-5 text-white shadow-xl space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-extrabold uppercase tracking-widest text-purple-300 shrink-0">
+                Live Dish Preview
               </span>
-              <span className="rounded-full bg-purple-500/20 border border-purple-400/40 px-2.5 py-0.5 text-[10px] font-bold text-purple-300 uppercase">
+              <span className="rounded-full bg-purple-500/20 border border-purple-400/40 px-2.5 py-0.5 text-[10px] font-bold text-purple-300 uppercase truncate max-w-[160px]">
                 {category || "CATEGORY"}
               </span>
             </div>
 
-            <div className="rounded-2xl bg-white/15 backdrop-blur-md p-5 border border-white/10 space-y-3">
-              <h3 className="text-xl font-extrabold text-white">
+            <div className="rounded-2xl bg-white/15 backdrop-blur-md p-4 border border-white/10 space-y-2.5">
+              <h3 className="text-lg font-extrabold text-white truncate">
                 {name || "Your Food Item"}
               </h3>
               <div className="flex items-baseline justify-between pt-2 border-t border-white/10">
@@ -786,10 +810,10 @@ function AddMenusPage() {
           </div>
         </div>
 
-        {/* Right Column: Menu Catalog List & Category Filters */}
-        <div className="lg:col-span-7 space-y-5">
-          {/* Controls */}
-          <div className="flex flex-col space-y-3">
+        {/* Right Column: Menu Catalog List & Sticky Category Filters */}
+        <div className="lg:col-span-8 xl:col-span-8 space-y-5 min-w-0">
+          {/* Controls (Sticky while scrolling catalog) */}
+          <div className="lg:sticky lg:top-0 z-10 bg-slate-50/95 backdrop-blur-md py-3 -mt-3 border-b border-slate-200/70 flex flex-col space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Food Menu Catalog</h2>
@@ -863,7 +887,7 @@ function AddMenusPage() {
                   All ({menuDatas.length})
                 </button>
                 {allAvailableCategories.map((cat) => {
-                  const count = menuDatas.filter((m) => m.category?.toUpperCase() === cat).length
+                  const count = categoryCounts[cat] || 0
                   if (count === 0 && selectedCategoryFilter !== cat) return null
                   return (
                     <button
@@ -894,16 +918,18 @@ function AddMenusPage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredMenus.map((menu) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              {filteredMenus.map((menu) => {
+                const veg = isDishVeg(menu)
+                return (
                 <div
                   key={menu._id}
-                  className="group relative flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition duration-200 hover:shadow-md hover:border-purple-300"
+                  className="group relative flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition duration-200 hover:shadow-md hover:border-purple-300 min-h-[144px]"
                 >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        {isDishVeg(menu) ? (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                        {veg ? (
                           <span className="w-3.5 h-3.5 rounded-xs border-2 border-emerald-600 flex items-center justify-center bg-white shrink-0" title="Pure Veg">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                           </span>
@@ -912,16 +938,19 @@ function AddMenusPage() {
                             <span className="w-1.5 h-1.5 rounded-full bg-rose-700" />
                           </span>
                         )}
-                        <span className="rounded-full bg-purple-50 px-2.5 py-0.5 text-[10px] font-bold text-purple-700 uppercase tracking-wider border border-purple-200/60">
+                        <span
+                          className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700 uppercase tracking-wider border border-purple-200/60 truncate max-w-[130px]"
+                          title={menu.category}
+                        >
                           {menu.category}
                         </span>
-                        <span className={`text-[9px] font-black uppercase px-1.5 py-0.2 rounded ${
-                          isDishVeg(menu) ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                        <span className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded shrink-0 ${
+                          veg ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
                         }`}>
-                          {isDishVeg(menu) ? 'Veg' : 'Non-Veg'}
+                          {veg ? 'Veg' : 'Non-Veg'}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-0.5 shrink-0">
                         <button
                           type="button"
                           onClick={() => openEditModal(menu)}
@@ -941,21 +970,25 @@ function AddMenusPage() {
                       </div>
                     </div>
 
-                    <h3 className="text-base font-extrabold text-slate-900 group-hover:text-purple-600 transition leading-snug">
+                    <h3
+                      className="text-sm font-extrabold text-slate-900 group-hover:text-purple-600 transition leading-snug line-clamp-2"
+                      title={menu.name}
+                    >
                       {menu.name}
                     </h3>
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                  <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Product Price
                     </span>
-                    <span className="text-lg font-black text-slate-900">
+                    <span className="text-base font-black text-slate-900">
                       ₹{menu.price}
                     </span>
                   </div>
                 </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>

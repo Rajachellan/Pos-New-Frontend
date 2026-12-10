@@ -24,6 +24,7 @@ import {
 import { MdTableRestaurant, MdDateRange } from "react-icons/md";
 import { useAuth } from "@/src/app/context/AuthContext";
 import { getActiveBranchReceiptInfo, generateThermalReceiptHtml } from "../../utils/receiptBranding";
+import { getCached, setCached, getSelectedBranchKey } from "../../services/posCache";
 
 interface OrderItem {
   _id: string;
@@ -178,8 +179,11 @@ function OrderHistoryContent() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
 
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [summary, setSummary] = useState<Summary>({
+  const initialBranchKey = getSelectedBranchKey();
+  const initialCachedHistory = getCached<{ orders: Order[]; summary: Summary }>(`orders:history:${initialBranchKey}`);
+
+  const [orders, setOrders] = useState<Order[]>(() => initialCachedHistory?.orders || []);
+  const [summary, setSummary] = useState<Summary>(() => initialCachedHistory?.summary || {
     totalOrders: 0,
     totalRevenue: 0,
     activeCount: 0,
@@ -188,7 +192,7 @@ function OrderHistoryContent() {
     yesterdayRevenue: 0,
     thisMonthRevenue: 0,
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialCachedHistory);
   const [selectedStatus, setSelectedStatus] = useState<string>(tabParam ? tabParam.toUpperCase() : "ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -224,16 +228,19 @@ function OrderHistoryContent() {
   }, [tabParam]);
 
   const fetchOrders = async (range?: { startDate?: string; endDate?: string }) => {
+    const branchKey = getSelectedBranchKey();
+    const targetRange = range !== undefined ? range : activeDateRange;
+    const isDefaultAllTime = !targetRange?.startDate && !targetRange?.endDate;
+    const hasCached = isDefaultAllTime && Boolean(getCached(`orders:history:${branchKey}`));
+
     try {
-      setLoading(true);
-      const savedBranchId = typeof window !== "undefined" ? localStorage.getItem("pos_selected_branch") : null;
+      if (!hasCached) setLoading(true);
       const params = new URLSearchParams();
 
-      if (savedBranchId && savedBranchId !== "ALL") {
-        params.append("branchId", savedBranchId);
+      if (branchKey !== "ALL") {
+        params.append("branchId", branchKey);
       }
 
-      const targetRange = range !== undefined ? range : activeDateRange;
       if (targetRange?.startDate) params.append("startDate", targetRange.startDate);
       if (targetRange?.endDate) params.append("endDate", targetRange.endDate);
 
@@ -244,6 +251,12 @@ function OrderHistoryContent() {
         setOrders(res.data.data);
         if (res.data.summary) {
           setSummary(res.data.summary);
+        }
+        if (isDefaultAllTime) {
+          setCached(`orders:history:${branchKey}`, {
+            orders: res.data.data,
+            summary: res.data.summary || summary,
+          }, false);
         }
       }
     } catch (err) {

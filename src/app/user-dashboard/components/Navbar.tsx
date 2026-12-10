@@ -5,6 +5,7 @@ import Link from "next/link";
 import api from "../../services/api";
 import { AxiosError } from "axios";
 import { useAuth } from "@/src/app/context/AuthContext";
+import { getCached, setCached } from "@/src/app/services/posCache";
 import {
   FiMenu,
   FiSearch,
@@ -16,6 +17,43 @@ import {
   FiLayers,
 } from "react-icons/fi";
 import { RiShieldCheckLine } from "react-icons/ri";
+
+// Isolated clock component so 1-second ticks do NOT re-render the entire Navbar
+const NavbarLiveClock = React.memo(function NavbarLiveClock() {
+  const [currentTime, setCurrentTime] = useState("");
+
+  useEffect(() => {
+    const updateClock = () => {
+      const now = new Date();
+      const datePart = now.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
+      const timePart = now.toLocaleTimeString("en-US", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      });
+      setCurrentTime(`${datePart}\n${timePart}`);
+    };
+
+    updateClock();
+    const interval = setInterval(updateClock, 15000); // Displays HH:MM, so 15s tick is plenty
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className="hidden lg:block text-right border-l border-gray-200 pl-4 py-0.5">
+      <div className="text-[11px] font-bold text-gray-800 leading-tight">
+        {currentTime.split("\n")[0] || "Oct 3, 2026"}
+      </div>
+      <div className="text-[10px] font-semibold text-gray-400 leading-tight">
+        {currentTime.split("\n")[1] || "02:51 PM"}
+      </div>
+    </div>
+  );
+});
 
 interface BranchData {
   _id: string;
@@ -44,152 +82,92 @@ interface NavbarProps {
 
 export default function Navbar({ onToggleMobileMenu }: NavbarProps) {
   const { user: authUser, isAdmin: checkIsAdmin, isManager: checkIsManager, organizationName } = useAuth();
-  const [branches, setBranches] = useState<BranchData[]>([]);
-  const [activeBranch, setActiveBranch] = useState<BranchData | null>(null);
-  const [userData, setUserData] = useState<UserData | null>(null);
+  const [branches, setBranches] = useState<BranchData[]>(() => getCached<BranchData[]>("branches:role") || []);
+  const [activeBranch, setActiveBranch] = useState<BranchData | null>(() => {
+    const cachedBranches = getCached<BranchData[]>("branches:role") || [];
+    if (typeof window === "undefined") return cachedBranches[0] || null;
+    const saved = localStorage.getItem("pos_selected_branch");
+    if (saved === "ALL") {
+      return { _id: "ALL", branchName: "All Outlets (Consolidated)", branchCode: "ALL" };
+    }
+    if (saved) {
+      return cachedBranches.find((b) => b._id === saved) || cachedBranches[0] || null;
+    }
+    return cachedBranches[0] || null;
+  });
   const [branchOpen, setBranchOpen] = useState(false);
-  const [currentTime, setCurrentTime] = useState("");
 
-  const isAdmin =
-    checkIsAdmin() ||
-    userData?.isAdmin ||
-    userData?.systemRole === "SUPER_ADMIN" ||
-    userData?.organizationRole === "OWNER" ||
-    userData?.organizationRole === "ADMIN" ||
-    userData?.role === "Admin" ||
-    userData?.role?.name === "Admin";
-
-  const isManager =
-    checkIsManager() ||
-    userData?.isManager ||
-    userData?.organizationRole === "MANAGER" ||
-    userData?.role === "Manager" ||
-    userData?.role?.name === "Manager";
+  const isAdmin = checkIsAdmin();
+  const isManager = checkIsManager();
 
   // Both Admin and Manager have multi-branch access; Staff is strictly locked to their assigned branch
   const canSwitchBranches = isAdmin || isManager;
-  const isStaffLocked = !canSwitchBranches && (userData?.isBranchLocked || !!userData?.branch);
+  const isStaffLocked = !canSwitchBranches && (authUser?.isBranchLocked || !!authUser?.branchId);
 
-  // Live real-time clock matching "Oct 3, 2026 / 02:51 PM"
   useEffect(() => {
-    const updateClock = () => {
-      const now = new Date();
-      const options: Intl.DateTimeFormatOptions = {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
-      };
-      // Format: "Oct 3, 2026 / 02:51 PM"
-      const datePart = now.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      });
-      const timePart = now.toLocaleTimeString("en-US", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
-      });
-      setCurrentTime(`${datePart}\n${timePart}`);
-    };
+    if (!authUser) return;
+    let mounted = true;
 
-    updateClock();
-    const interval = setInterval(updateClock, 1000);
-    return () => clearInterval(interval);
-  }, []);
+    async function syncBranches() {
+      try {
+        const res = await api.get("/get/branch/role");
+        if (!mounted) return;
+        const list: BranchData[] = res.data.data || [];
+        setBranches(list);
+        setCached("branches:role", list);
 
-  async function fetchBranches(currentUser?: UserData | null) {
-    try {
-      const userObj = currentUser || userData;
-      const adminOrManagerCheck =
-        userObj?.isAdmin ||
-        userObj?.isManager ||
-        userObj?.systemRole === "SUPER_ADMIN" ||
-        userObj?.organizationRole === "OWNER" ||
-        userObj?.organizationRole === "ADMIN" ||
-        userObj?.organizationRole === "MANAGER" ||
-        userObj?.role === "Admin" ||
-        userObj?.role === "Manager" ||
-        userObj?.role?.name === "Admin" ||
-        userObj?.role?.name === "Manager";
-
-      const res = await api.get("/get/branch/role");
-      const list: BranchData[] = res.data.data || [];
-      setBranches(list);
-
-      let savedBranchId = typeof window !== "undefined" ? localStorage.getItem("pos_selected_branch") : null;
-      if (savedBranchId === "b1") {
-        localStorage.removeItem("pos_selected_branch");
-        savedBranchId = null;
-      }
-
-      if (savedBranchId && savedBranchId !== "ALL" && !list.some((b: BranchData) => b._id === savedBranchId)) {
-        savedBranchId = null;
-        localStorage.removeItem("pos_selected_branch");
-      }
-
-      if (!adminOrManagerCheck && list.length > 0 && userObj?.branch) {
-        // Non-admin/non-manager staff strictly locked to their assigned branch
-        const assignedId = userObj.branch?._id || userObj.branch;
-        const assigned = list.find((b: BranchData) => b._id === assignedId) || list[0];
-        setActiveBranch(assigned);
-        localStorage.setItem("pos_selected_branch", assigned._id);
-        window.dispatchEvent(new CustomEvent("pos_branch_changed", { detail: assigned }));
-      } else {
-        // Admin or Manager can pick "ALL" or any individual branch
-        let chosen: BranchData | null = null;
-        if (savedBranchId === "ALL") {
-          chosen = { _id: "ALL", branchName: "All Outlets (Consolidated)", branchCode: "ALL" };
-        } else if (savedBranchId) {
-          chosen = list.find((b: BranchData) => b._id === savedBranchId) || null;
+        const prevBranchId = typeof window !== "undefined" ? localStorage.getItem("pos_selected_branch") : null;
+        let savedBranchId = prevBranchId;
+        if (savedBranchId === "b1") {
+          localStorage.removeItem("pos_selected_branch");
+          savedBranchId = null;
         }
 
-        if (!chosen && list.length > 0) {
-          chosen = list[0];
+        if (savedBranchId && savedBranchId !== "ALL" && !list.some((b: BranchData) => b._id === savedBranchId)) {
+          savedBranchId = null;
+          localStorage.removeItem("pos_selected_branch");
+        }
+
+        const adminOrManagerCheck = isAdmin || isManager;
+        let chosen: BranchData | null = null;
+
+        if (!adminOrManagerCheck && list.length > 0 && authUser?.branchId) {
+          chosen = list.find((b: BranchData) => b._id === authUser.branchId) || list[0];
+        } else {
+          if (savedBranchId === "ALL") {
+            chosen = { _id: "ALL", branchName: "All Outlets (Consolidated)", branchCode: "ALL" };
+          } else if (savedBranchId) {
+            chosen = list.find((b: BranchData) => b._id === savedBranchId) || null;
+          }
+          if (!chosen && list.length > 0) {
+            chosen = list[0];
+          }
         }
 
         if (chosen) {
           setActiveBranch(chosen);
           localStorage.setItem("pos_selected_branch", chosen._id);
-          window.dispatchEvent(new CustomEvent("pos_branch_changed", { detail: chosen }));
+          // Only broadcast pos_branch_changed if the selected branch ACTUALLY changed
+          // (Prevents every mounted page from double-fetching its data!)
+          if (prevBranchId !== chosen._id) {
+            window.dispatchEvent(new CustomEvent("pos_branch_changed", { detail: chosen }));
+          }
+        }
+      } catch (err) {
+        console.error("Error fetching branches:", err);
+        if (typeof window !== "undefined" && localStorage.getItem("pos_selected_branch") === "b1") {
+          localStorage.removeItem("pos_selected_branch");
         }
       }
-    } catch (err) {
-      console.error("Error fetching branches:", err);
-      if (typeof window !== "undefined" && localStorage.getItem("pos_selected_branch") === "b1") {
-        localStorage.removeItem("pos_selected_branch");
-      }
     }
-  }
 
-  async function fetchUser() {
-    try {
-      const res = await api.get("/user/get");
-      const u = res.data.data;
-      setUserData(u);
-      fetchBranches(u);
-    } catch (err) {
-      try {
-        const stored = localStorage.getItem("UserData") || localStorage.getItem("userData");
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          setUserData(parsed);
-          fetchBranches(parsed);
-        }
-      } catch (e) {
-        fetchBranches();
-      }
-    }
-  }
+    syncBranches();
+    return () => {
+      mounted = false;
+    };
+  }, [authUser?.userId, authUser?.branchId, isAdmin, isManager]);
 
-  useEffect(() => {
-    fetchUser();
-  }, []);
-
-  const displayName = authUser?.name || userData?.name || "Staff";
+  const displayName = authUser?.name || "Staff";
   const userInitial = displayName.charAt(0).toUpperCase();
   const displayRole = isAdmin ? "Admin" : isManager ? "Manager" : "Staff";
 
@@ -364,15 +342,8 @@ export default function Navbar({ onToggleMobileMenu }: NavbarProps) {
           </span>
         </button>
 
-        {/* Date & Time */}
-        <div className="hidden lg:block text-right border-l border-gray-200 pl-4 py-0.5">
-          <div className="text-[11px] font-bold text-gray-800 leading-tight">
-            {currentTime.split("\n")[0] || "Oct 3, 2026"}
-          </div>
-          <div className="text-[10px] font-semibold text-gray-400 leading-tight">
-            {currentTime.split("\n")[1] || "02:51 PM"}
-          </div>
-        </div>
+        {/* Date & Time (Isolated to avoid re-rendering Navbar) */}
+        <NavbarLiveClock />
 
         {/* User Avatar Circle with Role Badge */}
         <div className="flex items-center gap-2 pl-2 border-l border-gray-200">

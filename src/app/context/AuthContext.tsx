@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import api from "@/src/app/services/api";
+import { clearAllPosCache, prefetchPosCoreData } from "@/src/app/services/posCache";
 
 export interface UserAuthData {
   userId: string;
@@ -210,6 +211,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(authData);
     localStorage.setItem("UserData", JSON.stringify(authData));
 
+    // Warm up core POS data immediately on login so pages open instantly
+    prefetchPosCoreData(true);
+
     // Dynamic routing: Admin goes to Admin console, Manager and Staff go to POS user-dashboard
     if (authData.systemRole === "SUPER_ADMIN") {
       router.push("/super-admin/dashboard");
@@ -221,6 +225,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    clearAllPosCache();
     localStorage.removeItem("Token");
     localStorage.removeItem("UserData");
     localStorage.removeItem("pos_selected_branch");

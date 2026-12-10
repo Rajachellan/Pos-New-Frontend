@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useDeferredValue } from "react";
 import api from "../../services/api";
+import { getCached, setCached } from "../../services/posCache";
 import { AxiosError } from "axios";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -37,6 +38,8 @@ const MENUS_CACHE_KEY = "pos_cached_menus_v1";
 const CATEGORIES_CACHE_KEY = "pos_cached_categories_v1";
 
 function getCachedMenuItems(): MenuItem[] {
+  const unified = getCached<MenuItem[]>("menus");
+  if (Array.isArray(unified) && unified.length > 0) return unified;
   if (typeof window !== "undefined") {
     try {
       const stored = localStorage.getItem(MENUS_CACHE_KEY);
@@ -50,6 +53,8 @@ function getCachedMenuItems(): MenuItem[] {
 }
 
 function getCachedCategories(): { _id: string; name: string }[] {
+  const unified = getCached<{ _id: string; name: string }[]>("categories");
+  if (Array.isArray(unified) && unified.length > 0) return unified;
   if (typeof window !== "undefined") {
     try {
       const stored = localStorage.getItem(CATEGORIES_CACHE_KEY);
@@ -67,6 +72,7 @@ export default function MenuManagementPage() {
   const [categoryList, setCategoryList] = useState<{ _id: string; name: string }[]>(() => getCachedCategories());
   const [loading, setLoading] = useState(() => getCachedMenuItems().length === 0);
   const [searchQuery, setSearchQuery] = useState("");
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
 
   // Modals
@@ -106,6 +112,7 @@ export default function MenuManagementPage() {
       const res = await api.get("/get/menus");
       if (res.data.success && Array.isArray(res.data.data)) {
         setMenuItems(res.data.data);
+        setCached("menus", res.data.data);
         if (typeof window !== "undefined") {
           try {
             localStorage.setItem(MENUS_CACHE_KEY, JSON.stringify(res.data.data));
@@ -124,6 +131,7 @@ export default function MenuManagementPage() {
       const res = await api.get("/get/categories");
       if (res.data?.success && Array.isArray(res.data.data)) {
         setCategoryList(res.data.data);
+        setCached("categories", res.data.data);
         if (typeof window !== "undefined") {
           try {
             localStorage.setItem(CATEGORIES_CACHE_KEY, JSON.stringify(res.data.data));
@@ -164,9 +172,9 @@ export default function MenuManagementPage() {
     return counts;
   }, [menuItems]);
 
-  // Filtered menu items with zero-allocation early returns
+  // Filtered menu items with zero-allocation early returns (deferred search for lag-free typing)
   const filteredItems = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     const selCat = selectedCategory;
 
     return menuItems.filter((item) => {
@@ -184,7 +192,7 @@ export default function MenuManagementPage() {
 
       return Boolean(item.description && item.description.toLowerCase().includes(q));
     });
-  }, [menuItems, selectedCategory, searchQuery]);
+  }, [menuItems, selectedCategory, deferredSearchQuery]);
 
   // Image Upload to Cloudflare R2
   const handleItemImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -283,8 +291,7 @@ export default function MenuManagementPage() {
       if (res.data.success) {
         setShowAddModal(false);
         showToast(`"${itemName.trim()}" added to menu successfully!`);
-        await fetchMenuItems();
-        await fetchCategories();
+        await Promise.all([fetchMenuItems(), fetchCategories()]);
       }
     } catch (err) {
       const error = err as AxiosError<{ message?: string }>;
@@ -314,8 +321,7 @@ export default function MenuManagementPage() {
       if (res.data.success) {
         setShowEditModal(false);
         showToast(`"${itemName.trim()}" updated successfully!`);
-        await fetchMenuItems();
-        await fetchCategories();
+        await Promise.all([fetchMenuItems(), fetchCategories()]);
       }
     } catch (err) {
       const error = err as AxiosError<{ message?: string }>;
@@ -710,6 +716,8 @@ export default function MenuManagementPage() {
                               <img
                                 src={item.imageUrl}
                                 alt={item.name}
+                                loading="lazy"
+                                decoding="async"
                                 className="w-10 h-10 rounded-xl object-cover border border-gray-200 shrink-0"
                               />
                             ) : (

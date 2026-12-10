@@ -30,6 +30,7 @@ import {
 import { MdOutlineTableRestaurant } from "react-icons/md";
 import { sortTablesNaturally } from "../../utils/tableSort";
 import { getActiveBranchReceiptInfo, generateThermalReceiptHtml } from "../../utils/receiptBranding";
+import { getCached, setCached, getSelectedBranchKey, prefetchPosCoreData } from "../../services/posCache";
 
 interface AreaData {
   _id: string;
@@ -73,11 +74,19 @@ const getTableAreaId = (table: TableData): string => {
 
 export default function FloorsAndTablesPage() {
   const router = useRouter();
+  const initialBranchKey = getSelectedBranchKey();
 
-  const [areas, setAreas] = useState<AreaData[]>([]);
-  const [tables, setTables] = useState<TableData[]>([]);
+  const [areas, setAreas] = useState<AreaData[]>(() => getCached<AreaData[]>(`areas:${initialBranchKey}`) || []);
+  const [tables, setTables] = useState<TableData[]>(() => {
+    const cached = getCached<TableData[]>(`tables:${initialBranchKey}`);
+    return Array.isArray(cached) ? sortTablesNaturally<TableData>(cached) : [];
+  });
   const [selectedAreaId, setSelectedAreaId] = useState<string>("all");
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(() => {
+    const cachedAreas = getCached<AreaData[]>(`areas:${initialBranchKey}`);
+    const cachedTables = getCached<TableData[]>(`tables:${initialBranchKey}`);
+    return !cachedAreas && !cachedTables;
+  });
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [flashNotification, setFlashNotification] = useState<string | null>(null);
 
@@ -161,6 +170,7 @@ export default function FloorsAndTablesPage() {
       }
 
       setAreas(data);
+      setCached(`areas:${savedBranchId && savedBranchId !== "ALL" ? savedBranchId : "ALL"}`, data);
       if (data.length > 0 && !newTableAreaId) {
         setNewTableAreaId(data[0]._id);
       }
@@ -189,20 +199,26 @@ export default function FloorsAndTablesPage() {
         }
       }
 
-      setTables(sortTablesNaturally(data));
+      const sorted = sortTablesNaturally<TableData>(data);
+      setTables(sorted);
+      setCached(`tables:${savedBranchId && savedBranchId !== "ALL" ? savedBranchId : "ALL"}`, sorted);
     } catch (err) {
       console.error("Error fetching tables", err);
     }
   }
 
-  async function loadData() {
-    setLoading(true);
+  async function loadData(silent = false) {
+    const branchKey = getSelectedBranchKey();
+    const hasCached = Boolean(getCached(`tables:${branchKey}`) || getCached(`areas:${branchKey}`));
+    if (!silent && !hasCached) setLoading(true);
     await Promise.all([fetchAreas(), fetchTables()]);
     setLoading(false);
   }
 
   useEffect(() => {
     loadData();
+    // Ensure menus are warm in background so clicking any table opens POS menu in 0ms
+    prefetchPosCoreData();
 
     const socket = getSocket();
     const handleTableUpdated = (data: { tableId: string; availabilityStatus: "AVAILABLE" | "OCCUPIED" }) => {
