@@ -1,9 +1,9 @@
 "use client"
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 
 import Link from 'next/link';
-import { FiEye, FiEyeOff, FiLock, FiArrowLeft } from "react-icons/fi";
+import { FiEye, FiEyeOff, FiLock, FiArrowLeft, FiAlertCircle, FiX } from "react-icons/fi";
 import api from '@/src/app/services/api';
 
 import { useRouter } from 'next/navigation';
@@ -18,9 +18,21 @@ function LoginPage() {
   const [password, setPassword] = useState<string>("")
 
   const [loading, setLoading] = useState(false)
+  const [sessionExpiredMsg, setSessionExpiredMsg] = useState<string | null>(null)
 
   const router = useRouter()
   const { loginUser } = useAuth()
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const storedMsg = sessionStorage.getItem("pos_session_expired_msg");
+    if (storedMsg) {
+      setSessionExpiredMsg(storedMsg);
+      sessionStorage.removeItem("pos_session_expired_msg");
+    } else if (window.location.search.includes("expired=1")) {
+      setSessionExpiredMsg("Your session has expired. Please sign in again.");
+    }
+  }, []);
 
   async function loginFun(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -100,6 +112,23 @@ function LoginPage() {
                   Sign in with your organization credentials.
                 </p>
               </div>
+
+              {sessionExpiredMsg && (
+                <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
+                  <div className="flex items-start gap-2">
+                    <FiAlertCircle size={16} className="mt-0.5 shrink-0 text-amber-600" />
+                    <span>{sessionExpiredMsg}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSessionExpiredMsg(null)}
+                    className="text-amber-500 hover:text-amber-800 transition cursor-pointer shrink-0"
+                    aria-label="Dismiss"
+                  >
+                    <FiX size={15} />
+                  </button>
+                </div>
+              )}
 
               <form className="flex flex-col gap-4 sm:gap-5" onSubmit={loginFun}>
                 <div>

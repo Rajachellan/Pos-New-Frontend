@@ -1,9 +1,11 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import api from "@/src/app/services/api";
+import api, { getJwtExpirationMs, isJwtExpired } from "@/src/app/services/api";
 import { clearAllPosCache, prefetchPosCoreData } from "@/src/app/services/posCache";
+import { disconnectSocket } from "@/src/app/services/socket";
+import { clearReceiptBrandingCache } from "@/src/app/utils/receiptBranding";
 
 export interface UserAuthData {
   userId: string;
@@ -57,12 +59,53 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
   const router = useRouter();
   const pathname = usePathname();
+  const isLoggingOutRef = useRef(false);
+
+  const performLogout = useCallback(
+    (expiredReason?: string) => {
+      if (isLoggingOutRef.current) return;
+      isLoggingOutRef.current = true;
+
+      clearAllPosCache();
+      clearReceiptBrandingCache();
+      disconnectSocket();
+
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("Token");
+        localStorage.removeItem("UserData");
+        localStorage.removeItem("pos_selected_branch");
+        if (expiredReason) {
+          sessionStorage.setItem("pos_session_expired_msg", expiredReason);
+        } else {
+          sessionStorage.removeItem("pos_session_expired_msg");
+        }
+      }
+
+      setUser(null);
+      setToken(null);
+      setLoading(false);
+
+      const targetUrl = expiredReason ? "/user/login?expired=1" : "/user/login";
+      router.replace(targetUrl);
+
+      setTimeout(() => {
+        isLoggingOutRef.current = false;
+      }, 1000);
+    },
+    [router]
+  );
 
   useEffect(() => {
     const savedToken = localStorage.getItem("Token");
     const savedUserData = localStorage.getItem("UserData");
 
     if (savedToken) {
+      // Immediately auto-logout if stored JWT is already expired
+      if (isJwtExpired(savedToken)) {
+        performLogout("Your session has expired. Please sign in again.");
+        return;
+      }
+
       setToken(savedToken);
       if (savedUserData) {
         try {
@@ -116,16 +159,91 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         })
         .catch((err) => {
-          // Only force logout if the server confirmed invalid/expired token
-          if (err.response?.status === 401 && err.response?.data?.code === 'UNAUTHORIZED') {
-            logout();
+          // Force logout on any 401 unauthorized / expired token response
+          if (err?.response?.status === 401) {
+            performLogout("Your session has expired. Please sign in again.");
           }
         })
         .finally(() => setLoading(false));
     } else {
       setLoading(false);
     }
-  }, []);
+  }, [performLogout]);
+
+  // Listen for global 401/session-expired events from API interceptor AND cross-tab logout
+  useEffect(() => {
+    const handleSessionExpiredEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<{ reason?: string }>;
+      performLogout(customEvent.detail?.reason || "Your session has expired. Please sign in again.");
+    };
+
+    const handleStorageChange = (e: StorageEvent) => {
+      // If Token was removed in another tab, log out this tab immediately
+      if (e.key === "Token" && !e.newValue && token) {
+        performLogout();
+      }
+    };
+
+    window.addEventListener("pos_session_expired", handleSessionExpiredEvent);
+    window.addEventListener("storage", handleStorageChange);
+
+    return () => {
+      window.removeEventListener("pos_session_expired", handleSessionExpiredEvent);
+      window.removeEventListener("storage", handleStorageChange);
+    };
+  }, [performLogout, token]);
+
+  // Proactive JWT expiration watcher: auto-logout the exact moment the session expires
+  // (also re-checks immediately when laptop wakes from sleep or user returns to tab)
+  useEffect(() => {
+    if (!token) return;
+
+    const checkExpiryNow = () => {
+      const currentToken = localStorage.getItem("Token");
+      if (!currentToken) {
+        performLogout();
+        return true;
+      }
+      if (isJwtExpired(currentToken)) {
+        performLogout("Your session has expired. Please sign in again.");
+        return true;
+      }
+      return false;
+    };
+
+    if (checkExpiryNow()) return;
+
+    let expiryTimer: ReturnType<typeof setTimeout> | null = null;
+    const expMs = getJwtExpirationMs(token);
+    if (expMs !== null) {
+      const remainingMs = expMs - Date.now();
+      // Only set exact timeout if within JS 32-bit setTimeout limit (~24.8 days)
+      if (remainingMs > 0 && remainingMs <= 2147483000) {
+        expiryTimer = setTimeout(() => {
+          checkExpiryNow();
+        }, remainingMs + 500);
+      }
+    }
+
+    // Periodic 60s check handles long-lived tokens and system sleep/hibernate drift
+    const interval = setInterval(checkExpiryNow, 60 * 1000);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        checkExpiryNow();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    window.addEventListener("focus", handleVisibilityOrFocus);
+
+    return () => {
+      if (expiryTimer) clearTimeout(expiryTimer);
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+    };
+  }, [token, pathname, performLogout]);
 
   const refreshAuthUser = async () => {
     try {
@@ -225,13 +343,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
-    clearAllPosCache();
-    localStorage.removeItem("Token");
-    localStorage.removeItem("UserData");
-    localStorage.removeItem("pos_selected_branch");
-    setUser(null);
-    setToken(null);
-    router.push("/user/login");
+    performLogout();
   };
 
   const isSuperAdmin = () => user?.systemRole === "SUPER_ADMIN";
