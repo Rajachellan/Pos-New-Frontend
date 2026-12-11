@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import api from "../../services/api";
 import { AxiosError } from "axios";
@@ -98,6 +98,27 @@ export default function Navbar({ onToggleMobileMenu, sidebarCollapsed, onToggleS
     return cachedBranches[0] || null;
   });
   const [branchOpen, setBranchOpen] = useState(false);
+  const branchDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!branchOpen) return;
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (branchDropdownRef.current && !branchDropdownRef.current.contains(e.target as Node)) {
+        setBranchOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setBranchOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [branchOpen]);
 
   const isAdmin = checkIsAdmin();
   const isManager = checkIsManager();
@@ -199,7 +220,7 @@ export default function Navbar({ onToggleMobileMenu, sidebarCollapsed, onToggleS
           </button>
         )}
 
-        <div className="relative min-w-0">
+        <div ref={branchDropdownRef} className="relative min-w-0">
           <div
             onClick={() => {
               if (canSwitchBranches && branches.length > 0) {

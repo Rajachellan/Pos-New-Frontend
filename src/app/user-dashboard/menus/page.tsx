@@ -2348,7 +2348,7 @@ function MenusContent() {
                 </div>
 
                 {/* Printable Receipt Preview matching exact reference image */}
-                <div id="printable-receipt" className="font-sans text-xs space-y-2 text-slate-900 bg-white p-4 pb-5 rounded-2xl border border-slate-200 max-w-[340px] mx-auto shadow-md">
+                <div id="printable-receipt" className="font-sans text-xs space-y-2 text-black bg-white p-4 pb-5 rounded-2xl border border-slate-200 max-w-[340px] mx-auto">
                   {/* Header & Logo */}
                   <div className="text-center space-y-1">
                     {(branchReceiptInfo?.logoUrl || terminalSettings.logoUrl) ? (
@@ -2356,32 +2356,32 @@ function MenusContent() {
                         <img
                           src={branchReceiptInfo?.logoUrl || terminalSettings.logoUrl}
                           alt="Branch Logo"
-                          className="max-h-20 max-w-[190px] object-contain mx-auto drop-shadow-xs"
+                          className="max-h-20 max-w-[190px] object-contain mx-auto"
                         />
                       </div>
                     ) : (
-                      <h3 className="font-black text-lg uppercase tracking-tight text-red-700">
+                      <h3 className="font-black text-lg uppercase tracking-tight text-black">
                         {branchReceiptInfo?.branchName || terminalSettings.restaurantName || "RESTAURANT"}
                       </h3>
                     )}
 
                     {(branchReceiptInfo?.tagline || terminalSettings.tagline) && (
-                      <p className="text-[10.5px] font-bold text-red-600 uppercase tracking-wider">
+                      <p className="text-[11px] font-bold text-black uppercase tracking-wider">
                         {branchReceiptInfo?.tagline || terminalSettings.tagline}
                       </p>
                     )}
                     {(branchReceiptInfo?.address || terminalSettings.address) && (
-                      <p className="text-[10.5px] text-slate-600 leading-snug">
+                      <p className="text-[11px] font-semibold text-black leading-snug">
                         {branchReceiptInfo?.address || terminalSettings.address}
                       </p>
                     )}
                     {(branchReceiptInfo?.phone || terminalSettings.phone) && (
-                      <p className="text-[10.5px] text-slate-600">
+                      <p className="text-[11px] font-semibold text-black">
                         Tel: {branchReceiptInfo?.phone || terminalSettings.phone}
                       </p>
                     )}
                     {(branchReceiptInfo?.gstin || terminalSettings.gstin) && (
-                      <p className="text-[11.5px] font-extrabold text-slate-900 pt-0.5">
+                      <p className="text-[11.5px] font-extrabold text-black pt-0.5">
                         GSTIN: <span className="font-mono">{branchReceiptInfo?.gstin || terminalSettings.gstin}</span>
                       </p>
                     )}

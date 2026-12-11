@@ -135,6 +135,26 @@ export default function KitchenPage() {
   const [branchDropdownOpen, setBranchDropdownOpen] = useState(false)
   const [toggledItems, setToggledItems] = useState<Record<string, boolean>>({})
 
+  useEffect(() => {
+    if (!branchDropdownOpen) return
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (!(e.target as Element)?.closest?.("[data-branch-dropdown]")) {
+        setBranchDropdownOpen(false)
+      }
+    }
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setBranchDropdownOpen(false)
+    }
+    document.addEventListener("mousedown", handleOutside)
+    document.addEventListener("touchstart", handleOutside)
+    document.addEventListener("keydown", handleKey)
+    return () => {
+      document.removeEventListener("mousedown", handleOutside)
+      document.removeEventListener("touchstart", handleOutside)
+      document.removeEventListener("keydown", handleKey)
+    }
+  }, [branchDropdownOpen])
+
   // Load branches
   useEffect(() => {
     async function loadBranches() {
@@ -406,7 +426,7 @@ export default function KitchenPage() {
               </span>
               
               {/* Outlet Selector Dropdown */}
-              <div className="relative">
+              <div className="relative" data-branch-dropdown>
                 {branches.length > 1 ? (
                   <button
                     type="button"

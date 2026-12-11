@@ -111,6 +111,26 @@ export default function FloorsAndTablesPage() {
   // Area Action Popover
   const [activeAreaMenuId, setActiveAreaMenuId] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!activeAreaMenuId) return;
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (!(e.target as Element)?.closest?.("[data-area-menu]")) {
+        setActiveAreaMenuId(null);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActiveAreaMenuId(null);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [activeAreaMenuId]);
+
   // Form states
   const [newAreaName, setNewAreaName] = useState("");
   const [newTableNumber, setNewTableNumber] = useState("");
@@ -729,7 +749,7 @@ export default function FloorsAndTablesPage() {
                 </div>
 
                 {/* Three dots menu */}
-                <div className="relative">
+                <div className="relative" data-area-menu>
                   <button
                     onClick={() =>
                       setActiveAreaMenuId(
@@ -851,16 +871,16 @@ export default function FloorsAndTablesPage() {
 
                         {/* Middle Section: Metrics or Area Info */}
                         {isOccupied ? (
-                          <div className="py-1 px-2 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between gap-1">
-                            <span className="text-sm font-extrabold text-slate-900 tracking-tight leading-none tabular-nums">
+                          <div className="py-1 px-2 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between gap-1.5 min-w-0">
+                            <span className="text-[13px] font-extrabold text-slate-900 tracking-tight leading-none tabular-nums truncate">
                               ₹{Number(table.activeOrder?.totalAmount || 0).toFixed(2)}
                             </span>
-                            <div className="text-right leading-tight">
-                              <span className="block text-[9.5px] font-bold text-slate-600">
+                            <div className="text-right leading-tight shrink-0">
+                              <span className="block text-[9.5px] font-bold text-slate-700 whitespace-nowrap">
                                 {table.activeOrder?.itemsCount || 1} {table.activeOrder?.itemsCount === 1 ? "item" : "items"}
                               </span>
                               {table.activeOrder?.orderNumber && (
-                                <span className="block text-[9px] font-mono text-rose-600 font-semibold">
+                                <span className="block text-[9px] font-mono text-rose-600 font-bold whitespace-nowrap">
                                   {table.activeOrder.orderNumber}
                                 </span>
                               )}

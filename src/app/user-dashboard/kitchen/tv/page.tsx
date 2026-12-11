@@ -89,6 +89,26 @@ export default function KitchenTvDisplayPage() {
   const [selectedBranchId, setSelectedBranchId] = useState<string>("ALL");
   const [branch, setBranch] = useState<BranchInfo | null>(null);
   const [branchDropdownOpen, setBranchDropdownOpen] = useState(false);
+
+  useEffect(() => {
+    if (!branchDropdownOpen) return;
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (!(e.target as Element)?.closest?.("[data-branch-dropdown]")) {
+        setBranchDropdownOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setBranchDropdownOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [branchDropdownOpen]);
   const [loading, setLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(false);
   const [isSoundMuted, setIsSoundMuted] = useState(false);
@@ -433,7 +453,7 @@ export default function KitchenTvDisplayPage() {
                   KITCHEN DISPLAY
                 </h1>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <div className="relative">
+                  <div className="relative" data-branch-dropdown>
                     <button
                       type="button"
                       onClick={() => setBranchDropdownOpen(!branchDropdownOpen)}

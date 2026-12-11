@@ -297,8 +297,8 @@ export function generateThermalReceiptHtml(params: {
           /* =========================================================
              TVS RP3160 Gold (80mm / 72mm Printable Width) Thermal Optimization
              - 203 DPI (8 dots/mm) High-Density Direct Thermal
-             - Pure monochrome black (#000000) for highest thermal burn
-             - Compact vertical spacing to fit 20+ items cleanly on one bill
+             - Pure jet-black (#000000), ZERO anti-aliasing / ZERO shading
+             - Thick uniform Arial strokes so every letter burns solid black
              ========================================================= */
           @page {
             size: 80mm auto;
@@ -310,7 +310,7 @@ export function generateThermalReceiptHtml(params: {
               max-width: 72mm !important;
               min-width: 72mm !important;
               margin: 0 auto !important;
-              padding: 1mm 1.5mm 3mm 1.5mm !important;
+              padding: 1.5mm 2mm 4mm 2mm !important;
               background: #ffffff !important;
               color: #000000 !important;
               -webkit-print-color-adjust: exact !important;
@@ -324,6 +324,14 @@ export function generateThermalReceiptHtml(params: {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
+            color: #000000 !important;
+            text-shadow: none !important;
+            box-shadow: none !important;
+            opacity: 1 !important;
+            -webkit-font-smoothing: none !important;
+            -moz-osx-font-smoothing: auto !important;
+            font-smooth: never;
+            text-rendering: optimizeSpeed;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
@@ -331,96 +339,94 @@ export function generateThermalReceiptHtml(params: {
             width: 72mm;
             max-width: 72mm;
             margin: 0 auto;
-            padding: 1mm 1.5mm 3mm 1.5mm;
+            padding: 1.5mm 2mm 4mm 2mm;
             background: #ffffff;
             color: #000000;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            font-size: 11px;
-            line-height: 1.2;
-            -webkit-font-smoothing: antialiased;
-            text-rendering: geometricPrecision;
+            font-family: Arial, Helvetica, "Liberation Sans", sans-serif;
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.28;
           }
 
-          /* Header & Branding - Compact & High-Contrast */
+          /* Header & Branding - Crisp Jet-Black Thermal Text */
           .receipt-header {
             text-align: center;
-            margin-bottom: 2px;
+            margin-bottom: 4px;
           }
           .logo-wrapper {
-            margin-bottom: 2px;
+            margin-bottom: 4px;
             display: flex;
             justify-content: center;
           }
           .logo-img {
-            max-height: 38px;
-            max-width: 130px;
+            max-height: 40px;
+            max-width: 135px;
             object-fit: contain;
             display: block;
             margin: 0 auto;
-            filter: grayscale(100%) contrast(250%) brightness(90%);
-            -webkit-filter: grayscale(100%) contrast(250%) brightness(90%);
-            image-rendering: -webkit-optimize-contrast;
+            filter: grayscale(100%) contrast(300%) brightness(105%);
+            -webkit-filter: grayscale(100%) contrast(300%) brightness(105%);
             image-rendering: crisp-edges;
           }
           .brand-title {
-            font-size: 15px;
+            font-size: 16px;
             font-weight: 900;
             color: #000000;
             text-transform: uppercase;
-            letter-spacing: 0.3px;
-            margin: 1px 0;
-            line-height: 1.15;
-          }
-          .brand-tagline {
-            font-size: 10px;
-            font-weight: 700;
-            color: #000000;
-            text-transform: uppercase;
-            margin: 0.5px 0;
-            line-height: 1.1;
-          }
-          .brand-address, .brand-phone {
-            font-size: 10px;
-            font-weight: 700;
-            color: #000000;
-            margin: 0.5px 0;
+            letter-spacing: 0.4px;
+            margin: 2px 0;
             line-height: 1.2;
           }
-          .brand-gstin {
+          .brand-tagline {
             font-size: 11px;
+            font-weight: 700;
+            color: #000000;
+            text-transform: uppercase;
+            margin: 1px 0;
+            line-height: 1.2;
+          }
+          .brand-address, .brand-phone {
+            font-size: 11px;
+            font-weight: 700;
+            color: #000000;
+            margin: 1px 0;
+            line-height: 1.25;
+          }
+          .brand-gstin {
+            font-size: 11.5px;
             font-weight: 900;
             color: #000000;
-            margin-top: 1px;
+            margin-top: 2px;
             letter-spacing: 0.3px;
           }
 
-          /* Clean Dividers */
+          /* Crisp Solid / Dashed Dividers */
           .divider-solid {
-            border-top: 1px solid #000000;
-            margin: 2px 0;
+            border-top: 1.5px solid #000000;
+            margin: 4px 0;
           }
           .divider-dashed {
-            border-top: 1px dashed #000000;
-            margin: 2px 0;
+            border-top: 1.5px dashed #000000;
+            margin: 4px 0;
           }
 
-          /* Compact Token Strip (Saves 40px+ height) */
+          /* Compact Token Strip */
           .token-strip {
-            border: 1.5px solid #000000;
-            padding: 2px 6px;
-            margin: 2px 0;
+            border: 2px solid #000000;
+            padding: 3px 8px;
+            margin: 4px 0;
             display: flex;
             justify-content: space-between;
             align-items: center;
           }
           .token-title {
-            font-size: 10.5px;
+            font-size: 11px;
             font-weight: 900;
-            letter-spacing: 0.8px;
+            letter-spacing: 0.5px;
             text-transform: uppercase;
           }
           .token-number {
-            font-size: 16px;
+            font-size: 17px;
             font-weight: 900;
             letter-spacing: 0.5px;
             line-height: 1;
@@ -431,123 +437,130 @@ export function generateThermalReceiptHtml(params: {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 10.5px;
+            gap: 4px;
+            font-size: 11px;
             font-weight: 700;
             color: #000000;
-            margin: 1px 0;
-            line-height: 1.2;
+            margin: 1.5px 0;
+            line-height: 1.25;
           }
           .order-type-tag {
             font-weight: 900;
             text-transform: uppercase;
+            white-space: nowrap;
           }
 
-          /* High-Density Items Table (Fits 20+ items cleanly) */
+          /* High-Contrast Items Table (Zero Overlap, Crisp Burn) */
           .items-table {
             width: 100%;
             border-collapse: collapse;
-            margin: 2px 0;
+            margin: 3px 0;
             table-layout: fixed;
           }
           .items-table th {
-            padding: 2.5px 1px;
-            font-size: 10px;
+            padding: 3px 2px;
+            font-size: 11px;
             font-weight: 900;
             color: #000000;
             text-transform: uppercase;
-            border-top: 1px dashed #000000;
-            border-bottom: 1px dashed #000000;
+            border-top: 1.5px dashed #000000;
+            border-bottom: 1.5px dashed #000000;
           }
           .items-table td {
-            padding: 1.5px 1px;
-            font-size: 10.5px;
+            padding: 2.5px 2px;
+            font-size: 11.5px;
             font-weight: 700;
             color: #000000;
             vertical-align: top;
-            line-height: 1.15;
+            line-height: 1.25;
           }
           .col-item {
-            width: 50%;
+            width: 46%;
             text-align: left;
             word-break: break-word;
+            padding-right: 4px;
           }
           .col-qty {
-            width: 13%;
+            width: 12%;
             text-align: center;
+            white-space: nowrap;
           }
           .col-price {
-            width: 17%;
+            width: 20%;
             text-align: right;
+            white-space: nowrap;
             font-variant-numeric: tabular-nums;
           }
           .col-amount {
-            width: 20%;
+            width: 22%;
             text-align: right;
-            font-weight: 800;
+            white-space: nowrap;
+            font-weight: 900;
             font-variant-numeric: tabular-nums;
           }
 
           /* Compact Totals Table */
           .totals-table {
             width: 100%;
-            font-size: 10.5px;
+            font-size: 11.5px;
             font-weight: 700;
             color: #000000;
             border-collapse: collapse;
-            margin: 1.5px 0;
+            margin: 2px 0;
           }
           .totals-table td {
-            padding: 1px 0;
-            line-height: 1.2;
+            padding: 1.5px 0;
+            line-height: 1.25;
+            white-space: nowrap;
           }
 
           /* Grand Total Bar */
           .grand-total-container {
-            border-top: 1.5px solid #000000;
-            border-bottom: 1.5px solid #000000;
-            padding: 3px 0;
-            margin: 3px 0;
+            border-top: 2px solid #000000;
+            border-bottom: 2px solid #000000;
+            padding: 4px 0;
+            margin: 4px 0;
             display: flex;
             justify-content: space-between;
             align-items: center;
           }
           .grand-total-label {
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 900;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
           }
           .grand-total-val {
-            font-size: 16px;
+            font-size: 17px;
             font-weight: 900;
-            letter-spacing: -0.2px;
+            font-variant-numeric: tabular-nums;
           }
 
           .payment-row {
             text-align: right;
-            font-size: 10.5px;
+            font-size: 11px;
             font-weight: 900;
-            margin-top: 1.5px;
+            margin-top: 2px;
           }
 
           /* Footer */
           .receipt-footer {
             text-align: center;
-            margin-top: 4px;
+            margin-top: 5px;
             margin-bottom: 2px;
           }
           .footer-msg {
-            font-size: 11px;
+            font-size: 11.5px;
             font-weight: 800;
-            font-style: italic;
+            font-style: normal;
             color: #000000;
-            margin-bottom: 2px;
+            margin-bottom: 3px;
           }
           .footer-divider {
             width: 48px;
-            height: 1px;
+            height: 1.5px;
             background: #000000;
-            margin: 2px auto;
+            margin: 3px auto;
           }
         </style>
       </head>
@@ -607,22 +620,22 @@ export function generateThermalReceiptHtml(params: {
 
         <table class="totals-table">
           <tr>
-            <td style="width: 45%; font-weight: 800;">Total Qty: ${totalQty}</td>
-            <td style="text-align: right; font-weight: 700;">Sub Total:</td>
-            <td style="text-align: right; font-weight: 800; width: 26%;">₹${subtotal.toFixed(2)}</td>
+            <td style="width: 38%; font-weight: 900;">Total Qty: ${totalQty}</td>
+            <td style="text-align: right; font-weight: 700; padding-right: 6px;">Sub Total:</td>
+            <td style="text-align: right; font-weight: 900; width: 34%;">₹${subtotal.toFixed(2)}</td>
           </tr>
           ${
             gstAmount > 0
               ? `
             <tr>
               <td></td>
-              <td style="text-align: right; font-weight: 700;">CGST ${halfGstRate}%:</td>
-              <td style="text-align: right; font-weight: 800;">₹${halfGstAmount}</td>
+              <td style="text-align: right; font-weight: 700; padding-right: 6px;">CGST ${halfGstRate}%:</td>
+              <td style="text-align: right; font-weight: 900;">₹${halfGstAmount}</td>
             </tr>
             <tr>
               <td></td>
-              <td style="text-align: right; font-weight: 700;">SGST ${halfGstRate}%:</td>
-              <td style="text-align: right; font-weight: 800;">₹${halfGstAmount}</td>
+              <td style="text-align: right; font-weight: 700; padding-right: 6px;">SGST ${halfGstRate}%:</td>
+              <td style="text-align: right; font-weight: 900;">₹${halfGstAmount}</td>
             </tr>
           `
               : ""
@@ -632,8 +645,8 @@ export function generateThermalReceiptHtml(params: {
               ? `
             <tr>
               <td></td>
-              <td style="text-align: right; font-weight: 700;">Round off:</td>
-              <td style="text-align: right; font-weight: 800;">${roundOff > 0 ? "+" : ""}₹${roundOff.toFixed(2)}</td>
+              <td style="text-align: right; font-weight: 700; padding-right: 6px;">Round off:</td>
+              <td style="text-align: right; font-weight: 900;">${roundOff > 0 ? "+" : ""}₹${roundOff.toFixed(2)}</td>
             </tr>
           `
               : ""
