@@ -47,6 +47,8 @@ export interface ActiveOrderSummary {
   gstAmount: number;
   totalAmount: number;
   status: string;
+  billPrinted?: boolean;
+  billPrintedAt?: string | null;
   createdAt?: string;
 }
 
@@ -74,19 +76,12 @@ const getTableAreaId = (table: TableData): string => {
 
 export default function FloorsAndTablesPage() {
   const router = useRouter();
-  const initialBranchKey = getSelectedBranchKey();
 
-  const [areas, setAreas] = useState<AreaData[]>(() => getCached<AreaData[]>(`areas:${initialBranchKey}`) || []);
-  const [tables, setTables] = useState<TableData[]>(() => {
-    const cached = getCached<TableData[]>(`tables:${initialBranchKey}`);
-    return Array.isArray(cached) ? sortTablesNaturally<TableData>(cached) : [];
-  });
+  const [areas, setAreas] = useState<AreaData[]>([]);
+  const [tables, setTables] = useState<TableData[]>([]);
   const [selectedAreaId, setSelectedAreaId] = useState<string>("all");
-  const [loading, setLoading] = useState<boolean>(() => {
-    const cachedAreas = getCached<AreaData[]>(`areas:${initialBranchKey}`);
-    const cachedTables = getCached<TableData[]>(`tables:${initialBranchKey}`);
-    return !cachedAreas && !cachedTables;
-  });
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "AVAILABLE" | "UNSETTLED">("ALL");
+  const [loading, setLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [flashNotification, setFlashNotification] = useState<string | null>(null);
 
@@ -216,7 +211,20 @@ export default function FloorsAndTablesPage() {
   }
 
   useEffect(() => {
-    loadData();
+    // Instant client-side hydration from cache (hydration-safe, zero SSR mismatch)
+    const branchKey = getSelectedBranchKey();
+    const cachedAreas = getCached<AreaData[]>(`areas:${branchKey}`);
+    const cachedTables = getCached<TableData[]>(`tables:${branchKey}`);
+    if (Array.isArray(cachedAreas) && cachedAreas.length > 0) {
+      setAreas(cachedAreas);
+      setLoading(false);
+    }
+    if (Array.isArray(cachedTables) && cachedTables.length > 0) {
+      setTables(sortTablesNaturally<TableData>(cachedTables));
+      setLoading(false);
+    }
+
+    loadData(Boolean(cachedAreas?.length || cachedTables?.length));
     // Ensure menus are warm in background so clicking any table opens POS menu in 0ms
     prefetchPosCoreData();
 
@@ -226,6 +234,12 @@ export default function FloorsAndTablesPage() {
       setTables((prev) =>
         prev.map((t) => (t._id === data.tableId ? { ...t, availabilityStatus: data.availabilityStatus } : t))
       );
+      // Silently sync full activeOrder totals & unsettled status
+      fetchTables();
+    };
+
+    const handleOrderChanged = () => {
+      fetchTables();
     };
 
     const handleBranchChange = () => {
@@ -233,10 +247,14 @@ export default function FloorsAndTablesPage() {
     };
 
     socket.on("table_updated", handleTableUpdated);
+    socket.on("kot_received", handleOrderChanged);
+    socket.on("order_updated", handleOrderChanged);
     window.addEventListener("pos_branch_changed", handleBranchChange);
 
     return () => {
       socket.off("table_updated", handleTableUpdated);
+      socket.off("kot_received", handleOrderChanged);
+      socket.off("order_updated", handleOrderChanged);
       window.removeEventListener("pos_branch_changed", handleBranchChange);
     };
   }, []);
@@ -249,6 +267,8 @@ export default function FloorsAndTablesPage() {
         prev.map((t) => (t._id === tableId ? { ...t, availabilityStatus: "AVAILABLE", activeOrder: null } : t))
       );
     } catch (err) {
+      const axiosErr = err as AxiosError<{ message?: string }>;
+      alert(axiosErr.response?.data?.message || "Cannot release table after bill has been printed.");
       console.error("Failed to release table:", err);
     }
   };
@@ -311,7 +331,7 @@ export default function FloorsAndTablesPage() {
     }
   };
 
-  // Direct Bill Print from Table Card
+  // Direct Bill Print from Table Card (also permanently locks order against item removal!)
   const handleDirectPrintBill = async (table: TableData, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!table.activeOrder) {
@@ -321,6 +341,18 @@ export default function FloorsAndTablesPage() {
 
     setIsPrintingBillId(table._id);
     try {
+      // Mark bill printed in backend & local state immediately
+      setTables((prev) =>
+        prev.map((t) =>
+          t._id === table._id && t.activeOrder
+            ? { ...t, activeOrder: { ...t.activeOrder, billPrinted: true } }
+            : t
+        )
+      );
+      api
+        .post("/bill/print", { tableId: table._id, orderId: table.activeOrder._id })
+        .catch((err) => console.warn("Mark bill printed error:", err));
+
       await handlePrintReceipt(table.activeOrder, table.tableNumber);
     } catch (err) {
       console.error("Direct print bill error", err);
@@ -388,12 +420,19 @@ export default function FloorsAndTablesPage() {
     return formatTitle(name);
   };
 
-  // Group tables by area
+  const isTableUnsettled = (t: TableData): boolean => {
+    return t.availabilityStatus === "OCCUPIED" || Boolean(t.activeOrder && (t.activeOrder.itemsCount > 0 || t.activeOrder.totalAmount > 0));
+  };
+
+  // Group tables by area (with optional Available / Unsettled filter)
   const groupedAreas = useMemo(() => {
     return areas.map((area) => {
       const areaTables = tables.filter((t) => {
         const aId = getTableAreaId(t);
-        return aId === area._id;
+        if (aId !== area._id) return false;
+        if (statusFilter === "AVAILABLE") return !isTableUnsettled(t);
+        if (statusFilter === "UNSETTLED") return isTableUnsettled(t);
+        return true;
       });
 
       // Sort tables naturally (T1, T2, T3... T10, T11)
@@ -404,16 +443,12 @@ export default function FloorsAndTablesPage() {
         tables: sortedTables,
       };
     });
-  }, [areas, tables]);
+  }, [areas, tables, statusFilter]);
 
   // Overall counts
   const totalTables = tables.length;
-  const availableCount = tables.filter(
-    (t) => t.availabilityStatus === "AVAILABLE"
-  ).length;
-  const occupiedCount = tables.filter(
-    (t) => t.availabilityStatus === "OCCUPIED"
-  ).length;
+  const occupiedCount = tables.filter((t) => isTableUnsettled(t)).length;
+  const availableCount = totalTables - occupiedCount;
 
   // Filtered list of area sections to display
   const displayedSections = useMemo(() => {
@@ -594,20 +629,42 @@ export default function FloorsAndTablesPage() {
           })}
         </div>
 
-        {/* Right Side: Available & Occupied Status Chips */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-200/70 text-emerald-800 text-xs font-bold shadow-2xs">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50 inline-block" />
-            <span>Available <span className="text-emerald-900 font-black">({availableCount})</span></span>
-          </div>
-
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-50/80 border border-rose-200/70 text-rose-800 text-xs font-bold shadow-2xs">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+        {/* Right Side: Clickable Available & Unsettled/Occupied Filter Chips */}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setStatusFilter((prev) => (prev === "AVAILABLE" ? "ALL" : "AVAILABLE"))}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold shadow-2xs transition cursor-pointer ${
+              statusFilter === "AVAILABLE"
+                ? "bg-emerald-600 border-emerald-700 text-white"
+                : "bg-emerald-50/80 border-emerald-200/70 text-emerald-800 hover:bg-emerald-100/70"
+            }`}
+            title="Click to filter Available tables"
+          >
+            <span className={`w-2 h-2 rounded-full inline-block ${statusFilter === "AVAILABLE" ? "bg-white" : "bg-emerald-500 shadow-xs shadow-emerald-500/50"}`} />
+            <span>
+              Available <span className="font-black">({availableCount})</span>
             </span>
-            <span>Occupied <span className="text-rose-950 font-black">({occupiedCount})</span></span>
-          </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter((prev) => (prev === "UNSETTLED" ? "ALL" : "UNSETTLED"))}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold shadow-2xs transition cursor-pointer ${
+              statusFilter === "UNSETTLED"
+                ? "bg-[#e02424] border-red-700 text-white"
+                : "bg-rose-50/80 border-rose-200/70 text-rose-800 hover:bg-rose-100/70"
+            }`}
+            title="Click to filter all Unsettled / Occupied tables"
+          >
+            <span className="relative flex h-2 w-2">
+              <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${statusFilter === "UNSETTLED" ? "bg-white" : "bg-rose-400"}`}></span>
+              <span className={`relative inline-flex rounded-full h-2 w-2 ${statusFilter === "UNSETTLED" ? "bg-white" : "bg-rose-500"}`}></span>
+            </span>
+            <span>
+              Unsettled <span className="font-black">({occupiedCount})</span>
+            </span>
+          </button>
 
           <button
             onClick={handleRefresh}
@@ -721,7 +778,7 @@ export default function FloorsAndTablesPage() {
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
                   {areaTables.map((table) => {
-                    const isOccupied = table.availabilityStatus === "OCCUPIED";
+                    const isOccupied = isTableUnsettled(table);
                     const formattedNum = table.tableNumber
                       .toUpperCase()
                       .startsWith("T")
@@ -760,18 +817,35 @@ export default function FloorsAndTablesPage() {
                           <div className="flex items-center gap-1.5 shrink-0">
                             {isOccupied ? (
                               <div className="flex items-center gap-1.5">
-                                <span className="relative flex h-2 w-2" title="Occupied table">
+                                {table.activeOrder?.billPrinted ? (
+                                  <span
+                                    className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-black uppercase tracking-wider"
+                                    title="Bill printed — locked until payment is settled"
+                                  >
+                                    Billed
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[9px] font-black uppercase tracking-wider"
+                                    title="Unsettled active order"
+                                  >
+                                    Unsettled
+                                  </span>
+                                )}
+                                <span className="relative flex h-2 w-2" title="Occupied / Unsettled table">
                                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
                                   <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
                                 </span>
-                                <button
-                                  type="button"
-                                  title="Release / Free Table Manually"
-                                  onClick={(e) => handleReleaseTable(table._id, table.tableNumber, e)}
-                                  className="text-slate-300 hover:text-rose-600 p-0.5 rounded transition cursor-pointer"
-                                >
-                                  <FiTrash2 size={12} />
-                                </button>
+                                {!table.activeOrder?.billPrinted && (
+                                  <button
+                                    type="button"
+                                    title="Release / Free Table Manually"
+                                    onClick={(e) => handleReleaseTable(table._id, table.tableNumber, e)}
+                                    className="text-slate-300 hover:text-rose-600 p-0.5 rounded transition cursor-pointer"
+                                  >
+                                    <FiTrash2 size={12} />
+                                  </button>
+                                )}
                               </div>
                             ) : (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60">

@@ -22,6 +22,14 @@ export default function DashboardLayoutWrapper({
     pathname?.endsWith("/customer-tv");
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
+  // Auto-collapse sidebar on POS Menu screen so small POS screens get maximum space for items & cart
+  const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
+
+  useEffect(() => {
+    if (pathname?.startsWith("/user-dashboard/menus")) {
+      setSidebarCollapsed(true);
+    }
+  }, [pathname]);
 
   useEffect(() => {
     if (!loading) {
@@ -55,9 +63,18 @@ export default function DashboardLayoutWrapper({
 
   return (
     <section className="flex min-h-screen bg-slate-50/60 relative">
-      <Sidebar mobileOpen={mobileSidebarOpen} setMobileOpen={setMobileSidebarOpen} />
+      <Sidebar
+        mobileOpen={mobileSidebarOpen}
+        setMobileOpen={setMobileSidebarOpen}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+      />
       <div className="flex-1 flex flex-col min-w-0 w-full overflow-x-clip">
-        <Navbar onToggleMobileMenu={() => setMobileSidebarOpen(!mobileSidebarOpen)} />
+        <Navbar
+          onToggleMobileMenu={() => setMobileSidebarOpen(!mobileSidebarOpen)}
+          sidebarCollapsed={sidebarCollapsed}
+          onToggleSidebarCollapse={() => setSidebarCollapsed((prev) => !prev)}
+        />
         <main className="flex-1 flex flex-col min-w-0 min-h-0 w-full">{children}</main>
       </div>
     </section>

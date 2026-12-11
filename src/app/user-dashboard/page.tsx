@@ -509,7 +509,7 @@ export default function UserDashboardPage() {
           <span className="text-xs text-gray-400 font-medium">Select a station to launch</span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
           {quickNavCards.map((card, idx) => {
             const Icon = card.icon
             return (
@@ -517,35 +517,36 @@ export default function UserDashboardPage() {
                 key={card.title}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, delay: 0.1 * idx }}
+                transition={{ duration: 0.3, delay: 0.06 * idx }}
+                className="min-w-0"
               >
                 <Link
                   href={card.href}
-                  className={`group relative flex flex-col justify-between h-full rounded-2xl bg-white p-6 shadow-xs border border-gray-100 transition duration-200 hover:-translate-y-1 hover:shadow-xl ${card.shadowColor}`}
+                  className={`group relative flex flex-col justify-between h-full rounded-2xl bg-white p-5 shadow-xs border border-gray-100 transition duration-200 hover:-translate-y-1 hover:shadow-xl ${card.shadowColor}`}
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <div className={`p-3 rounded-xl bg-gradient-to-tr ${card.gradient} text-white shadow-sm`}>
-                        <Icon size={24} />
+                    <div className="flex items-center justify-between gap-2 mb-3.5">
+                      <div className={`p-2.5 rounded-xl bg-gradient-to-tr ${card.gradient} text-white shadow-sm shrink-0`}>
+                        <Icon size={20} />
                       </div>
-                      <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${card.badgeColor}`}>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap truncate max-w-[130px] ${card.badgeColor}`}>
                         {card.badgeText}
                       </span>
                     </div>
 
-                    <h3 className="text-base font-bold text-gray-900 group-hover:text-[#9b1c1c] transition">
+                    <h3 className="text-sm font-bold text-gray-900 group-hover:text-[#9b1c1c] transition leading-snug">
                       {card.title}
                     </h3>
-                    <p className="text-xs text-gray-400 font-medium mt-0.5">{card.subtitle}</p>
+                    <p className="text-[11px] text-gray-400 font-medium mt-0.5">{card.subtitle}</p>
 
-                    <p className="mt-2.5 text-xs text-gray-500 leading-relaxed">
+                    <p className="mt-2 text-xs text-gray-500 leading-relaxed line-clamp-3">
                       {card.description}
                     </p>
                   </div>
 
-                  <div className="mt-5 pt-3 border-t border-gray-100 flex items-center justify-between text-xs font-bold text-[#9b1c1c] group-hover:translate-x-1 transition duration-200">
+                  <div className="mt-4 pt-2.5 border-t border-gray-100 flex items-center justify-between text-xs font-bold text-[#9b1c1c] group-hover:translate-x-1 transition duration-200">
                     <span>Open Module</span>
-                    <FiArrowRight size={15} />
+                    <FiArrowRight size={14} className="shrink-0" />
                   </div>
                 </Link>
               </motion.div>

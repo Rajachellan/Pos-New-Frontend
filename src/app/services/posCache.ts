@@ -236,6 +236,13 @@ export function prefetchPosCoreData(force = false): void {
     fetchAndCache("branches:role", "/get/branch/role", { skipIfFreshMs: 60 * 1000 }),
     fetchAndCache(`areas:${branchKey}`, `/get/area/branch${branchQuery}`, { skipIfFreshMs: 30 * 1000 }),
     fetchAndCache(`tables:${branchKey}`, `/get/tables/branch${branchQuery}`, { skipIfFreshMs: 10 * 1000 }),
+    fetchAndCache(`orders:history:${branchKey}`, `/orders/history${branchQuery}`, {
+      skipIfFreshMs: 45 * 1000,
+      extract: (resData) =>
+        resData?.success
+          ? { orders: Array.isArray(resData.data) ? resData.data : [], summary: resData.summary }
+          : null,
+    }),
   ]).catch(() => {});
 }
 

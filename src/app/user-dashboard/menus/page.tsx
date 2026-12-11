@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useMemo, useCallback, Suspense, useRef, useDeferredValue } from 'react'
 import api from '../../services/api'
-import { getCached, setCached, getSelectedBranchKey } from '../../services/posCache'
+import { getCached, setCached, getSelectedBranchKey, invalidatePosCache } from '../../services/posCache'
 import { AxiosError } from "axios"
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -20,6 +20,8 @@ import {
   FiArrowRight,
   FiClock,
   FiLayers,
+  FiLock,
+  FiShoppingBag,
 } from "react-icons/fi"
 import { RiFireLine } from "react-icons/ri"
 import { sortTablesNaturally } from '../../utils/tableSort'
@@ -125,6 +127,8 @@ interface CartData {
   totalAmount: number
   status: string
   paymentMethod?: string
+  billPrinted?: boolean
+  billPrintedAt?: string | null
 }
 
 const PosDishCard = React.memo(function PosDishCard({
@@ -133,6 +137,7 @@ const PosDishCard = React.memo(function PosDishCard({
   qty,
   inCart,
   itemId,
+  isBillLocked,
   onAddItem,
   onUpdateQuantity,
   onCancelItemTarget,
@@ -142,6 +147,7 @@ const PosDishCard = React.memo(function PosDishCard({
   qty: number;
   inCart: CartItem | null;
   itemId: string;
+  isBillLocked: boolean;
   onAddItem: (item: MenuItem) => void;
   onUpdateQuantity: (itemId: string, action: 'increase' | 'decrease', inCart?: CartItem) => void;
   onCancelItemTarget: (target: CartItem) => void;
@@ -153,7 +159,7 @@ const PosDishCard = React.memo(function PosDishCard({
           onAddItem(item)
         }
       }}
-      className={`rounded-2xl p-3 sm:p-3.5 transition-all flex flex-col justify-between group h-36 relative select-none ${
+      className={`rounded-2xl p-2.5 sm:p-3 transition-all flex flex-col justify-between group min-h-[124px] relative select-none min-w-0 overflow-hidden ${
         qty > 0
           ? "bg-red-50/30 border-2 border-[#e02424] shadow-xs ring-2 ring-red-500/10 cursor-default"
           : isVegDish
@@ -161,9 +167,9 @@ const PosDishCard = React.memo(function PosDishCard({
           : "bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-red-400 hover:ring-2 hover:ring-red-100 cursor-pointer"
       }`}
     >
-      <div>
-        <div className="flex items-center justify-between gap-1.5 mb-1.5">
-          <div className="flex items-center gap-1.5 min-w-0">
+      <div className="min-w-0">
+        <div className="flex items-center justify-between gap-1 mb-1.5 min-w-0">
+          <div className="flex items-center gap-1 min-w-0 flex-1">
             <span
               className={`w-3.5 h-3.5 rounded-xs border-2 flex items-center justify-center bg-white shrink-0 ${
                 isVegDish ? "border-emerald-600" : "border-rose-700"
@@ -178,15 +184,15 @@ const PosDishCard = React.memo(function PosDishCard({
           </div>
 
           {qty > 0 && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-[#e02424] text-white shadow-2xs shrink-0 animate-in zoom-in-75 duration-150">
+            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-[#e02424] text-white shadow-2xs shrink-0 whitespace-nowrap">
               <FiCheckCircle size={9} />
-              <span>{qty} In Order</span>
+              <span>{qty}</span>
             </span>
           )}
         </div>
 
         <h3
-          className={`text-xs sm:text-[13px] font-bold leading-snug line-clamp-2 transition-colors ${
+          className={`text-xs sm:text-[13px] font-bold leading-snug line-clamp-2 transition-colors break-words ${
             qty > 0 ? "text-slate-900 font-extrabold" : "text-slate-800 group-hover:text-slate-900"
           }`}
           title={item.name}
@@ -195,33 +201,33 @@ const PosDishCard = React.memo(function PosDishCard({
         </h3>
       </div>
 
-      <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100">
-        <div>
-          <span className="text-sm sm:text-base font-black text-slate-900 tracking-tight">
-            ₹{Number(item.price).toFixed(2)}
-          </span>
-        </div>
+      <div className="flex items-center justify-between gap-1.5 mt-2 pt-2 border-t border-slate-100 min-w-0">
+        <span className="text-xs sm:text-sm font-black text-slate-900 tracking-tight tabular-nums truncate">
+          ₹{Number(item.price).toFixed(2)}
+        </span>
 
         {qty > 0 ? (
           <div
             className="flex items-center bg-white rounded-lg p-0.5 border border-red-200 shadow-2xs shrink-0"
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              type="button"
-              onClick={() => {
-                if (inCart && inCart.quantity <= 1) {
-                  onCancelItemTarget(inCart)
-                } else {
-                  onUpdateQuantity(itemId, 'decrease', inCart || undefined)
-                }
-              }}
-              className="w-6 h-6 flex items-center justify-center rounded hover:bg-red-50 text-slate-700 hover:text-[#e02424] transition active:scale-90 cursor-pointer"
-              title="Decrease or cancel dish"
-            >
-              <FiMinus size={11} />
-            </button>
-            <span className="w-5 text-center font-black text-[#e02424] text-xs">
+            {!isBillLocked && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (inCart && inCart.quantity <= 1) {
+                    onCancelItemTarget(inCart)
+                  } else {
+                    onUpdateQuantity(itemId, 'decrease', inCart || undefined)
+                  }
+                }}
+                className="w-6 h-6 flex items-center justify-center rounded hover:bg-red-50 text-slate-700 hover:text-[#e02424] transition active:scale-90 cursor-pointer"
+                title="Decrease or cancel dish"
+              >
+                <FiMinus size={11} />
+              </button>
+            )}
+            <span className="w-5 text-center font-black text-[#e02424] text-xs tabular-nums">
               {qty}
             </span>
             <button
@@ -240,14 +246,14 @@ const PosDishCard = React.memo(function PosDishCard({
               e.stopPropagation()
               onAddItem(item)
             }}
-            className={`p-1.5 px-2.5 rounded-lg text-xs font-bold transition-all shadow-2xs flex items-center gap-1 cursor-pointer active:scale-95 shrink-0 ${
+            className={`p-1 px-2 rounded-lg text-[11px] font-bold transition-all shadow-2xs flex items-center gap-0.5 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap ${
               isVegDish
                 ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white"
                 : "bg-red-50 text-[#e02424] hover:bg-[#e02424] hover:text-white"
             }`}
             title="Add to order"
           >
-            <FiPlus size={13} />
+            <FiPlus size={12} />
             <span>Add</span>
           </button>
         )}
@@ -269,47 +275,29 @@ function MenusContent() {
   const searchParams = useSearchParams()
   const tableId = searchParams.get("tableId")
 
-  // Instant hydration from cache so categories, tables & cart appear on frame 1 without delay
-  const initialBranchKey = getSelectedBranchKey()
-  const initialCachedTables = useMemo(() => {
-    const cached = getCached<TableInfo[]>(`tables:${initialBranchKey}`)
-    return Array.isArray(cached) ? sortTablesNaturally<TableInfo>(cached) : []
-  }, [initialBranchKey])
-
-  const [menuItems, setMenuItems] = useState<MenuItem[]>(() => getInitialCachedMenus())
-  const [table, setTable] = useState<TableInfo | null>(() => {
-    if (tableId) {
-      return initialCachedTables.find((t) => t._id === tableId) || initialCachedTables[0] || null
-    }
-    return initialCachedTables[0] || null
-  })
-  const [allTables, setAllTables] = useState<TableInfo[]>(() => initialCachedTables)
-  const [cart, setCart] = useState<CartData>(() => {
-    if (tableId) {
-      const cachedCart = getCached<CartData>(`cart:${tableId}`, 60 * 1000)
-      if (cachedCart && cachedCart.status !== "COMPLETED") {
-        return cachedCart
-      }
-    }
-    return {
-      items: [],
-      subtotal: 0,
-      gstEnabled: true,
-      gstAmount: 0,
-      serviceCharge: 0,
-      totalAmount: 0,
-      status: "PENDING",
-    }
+  // Hydration-safe initial state (populated instantaneously on client mount from cache with zero SSR mismatch)
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([])
+  const [table, setTable] = useState<TableInfo | null>(null)
+  const [allTables, setAllTables] = useState<TableInfo[]>([])
+  const [cart, setCart] = useState<CartData>({
+    items: [],
+    subtotal: 0,
+    gstEnabled: true,
+    gstAmount: 0,
+    serviceCharge: 0,
+    totalAmount: 0,
+    status: "PENDING",
   })
 
   const [search, setSearch] = useState("")
   const deferredSearch = useDeferredValue(search)
   const [selectedCategory, setSelectedCategory] = useState("all")
   const [dietFilter, setDietFilter] = useState<"all" | "veg" | "non_veg" | "selected">("all")
-  const [loading, setLoading] = useState(() => getInitialCachedMenus().length === 0)
+  const [loading, setLoading] = useState(true)
   const lastFetchedCartTableRef = useRef<string>("")
 
-  // Modals
+  // Modals & small-screen order drawer
+  const [showMobileCart, setShowMobileCart] = useState(false)
   const [showManualItemModal, setShowManualItemModal] = useState(false)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
   const [showBillModal, setShowBillModal] = useState(false)
@@ -317,6 +305,9 @@ function MenusContent() {
   const [cancelItemTarget, setCancelItemTarget] = useState<CartItem | null>(null)
   const [showCancelBillConfirm, setShowCancelBillConfirm] = useState(false)
   const [isCancellingBill, setIsCancellingBill] = useState(false)
+
+  // Post-Bill Anti-Theft Lock: once the bill is printed, items CANNOT be removed/reduced/cancelled
+  const isBillLocked = Boolean(cart.billPrinted) || cart.status === "COMPLETED"
 
   // Manual Item Form
   const [manualName, setManualName] = useState("")
@@ -336,8 +327,9 @@ function MenusContent() {
       ? (searchParams.get("tableNumber")!.toUpperCase().startsWith("T") ? searchParams.get("tableNumber")!.toUpperCase() : `T${searchParams.get("tableNumber")}`)
       : "T1")
 
-  // Reliable navigation to Floors & Tables with fallback
+  // Reliable navigation to Floors & Tables with fresh unsettled table sync
   const navigateToTables = (flashMsg?: string) => {
+    invalidatePosCache("tables:")
     if (typeof window !== 'undefined' && flashMsg) {
       sessionStorage.setItem('pos_flash_message', flashMsg)
     }
@@ -483,10 +475,32 @@ function MenusContent() {
     }
   }
 
-  // Initial load: non-blocking Stale-While-Revalidate
+  // Initial load: hydration-safe instant cache load + background Stale-While-Revalidate
   useEffect(() => {
+    const cachedMenus = getInitialCachedMenus()
+    if (cachedMenus.length > 0) {
+      setMenuItems(cachedMenus)
+      setLoading(false)
+    }
+
+    const branchKey = getSelectedBranchKey()
+    const cachedTables = getCached<TableInfo[]>(`tables:${branchKey}`)
+    if (Array.isArray(cachedTables) && cachedTables.length > 0) {
+      const sorted = sortTablesNaturally<TableInfo>(cachedTables)
+      setAllTables(sorted)
+      const matched = tableId ? sorted.find((t) => t._id === tableId) || sorted[0] : sorted[0]
+      if (matched) setTable(matched)
+    }
+
+    if (tableId) {
+      const cachedCart = getCached<CartData>(`cart:${tableId}`, 60 * 1000)
+      if (cachedCart && cachedCart.status !== "COMPLETED") {
+        setCart(cachedCart)
+      }
+    }
+
     async function init() {
-      if (menuItems.length === 0) {
+      if (cachedMenus.length === 0) {
         setLoading(true)
       }
       const menuPromise = fetchMenus()
@@ -702,6 +716,12 @@ function MenusContent() {
   const handleUpdateQuantity = useCallback(async (itemId: string, action: 'increase' | 'decrease', currentItem?: CartItem) => {
     if (!activeTableId) return
 
+    // Enforce post-bill lock: never allow decreasing/removing items after bill is printed
+    if (action === 'decrease' && isBillLocked) {
+      alert("Bill has already been printed. Items cannot be reduced or removed after billing.")
+      return
+    }
+
     // If decreasing and quantity is 1, prompt user to cancel item or cancel whole bill
     if (action === 'decrease' && currentItem && currentItem.quantity <= 1) {
       setCancelItemTarget(currentItem)
@@ -739,14 +759,23 @@ function MenusContent() {
         setCached(`cart:${activeTableId}`, res.data.data, false)
       }
     } catch (err) {
+      const axiosError = err as AxiosError<{ message?: string }>
+      if (axiosError.response?.status === 403) {
+        alert(axiosError.response.data?.message || "Bill is locked after printing.")
+      }
       console.error("Failed to update quantity", err)
       fetchCart(activeTableId)
     }
-  }, [activeTableId])
+  }, [activeTableId, isBillLocked])
 
-  // Delete / Remove Item (Optimistic UI)
+  // Delete / Remove Item (Optimistic UI, blocked after bill print)
   async function handleDeleteItem(item: CartItem) {
     if (!activeTableId) return
+    if (isBillLocked) {
+      alert("Bill has already been printed. Items cannot be removed after printing the bill.")
+      setCancelItemTarget(null)
+      return
+    }
     const targetMenuId = typeof item.menuId === 'object' ? item.menuId?._id : item.menuId
     setCancelItemTarget(null)
 
@@ -773,6 +802,10 @@ function MenusContent() {
         setCached(`cart:${activeTableId}`, res.data.data, false)
       }
     } catch (err) {
+      const axiosError = err as AxiosError<{ message?: string }>
+      if (axiosError.response?.status === 403) {
+        alert(axiosError.response.data?.message || "Items cannot be removed after printing the bill.")
+      }
       console.error("Failed to remove item", err)
       fetchCart(activeTableId)
     }
@@ -783,9 +816,15 @@ function MenusContent() {
     await handleDeleteItem(targetItem)
   }
 
-  // Cancel Entire Bill for the active table
+  // Cancel Entire Bill for the active table (blocked after bill print)
   async function handleCancelEntireBill() {
     if (!activeTableId) return
+    if (isBillLocked) {
+      alert("Bill has already been printed. Cannot cancel bill after printing.")
+      setShowCancelBillConfirm(false)
+      setCancelItemTarget(null)
+      return
+    }
     setIsCancellingBill(true)
     try {
       await api.post('/cancel/order', {
@@ -804,6 +843,7 @@ function MenusContent() {
         serviceCharge: 0,
         totalAmount: 0,
         status: "PENDING",
+        billPrinted: false,
       })
 
       setCancelItemTarget(null)
@@ -811,15 +851,20 @@ function MenusContent() {
       navigateToTables(`Table ${tableDisplayNum} bill cancelled and table is now available.`)
     } catch (err) {
       console.error("Failed to cancel bill", err)
-      alert("Failed to cancel bill. Please try again.")
+      const axiosError = err as AxiosError<{ message?: string }>
+      alert(axiosError.response?.data?.message || "Failed to cancel bill. Please try again.")
     } finally {
       setIsCancellingBill(false)
     }
   }
 
-  // Toggle GST (Optimistic UI)
+  // Toggle GST (Optimistic UI, blocked after bill print)
   async function handleToggleGst() {
     if (!activeTableId) return
+    if (isBillLocked) {
+      alert("Bill has already been printed. GST cannot be changed after billing.")
+      return
+    }
     const nextGst = !cart.gstEnabled
     setCart((prev) => {
       const updated = recalcOptimisticCart(prev.items, nextGst, prev.serviceCharge, prev)
@@ -909,15 +954,20 @@ function MenusContent() {
     }
   }
 
-  // Release table manually and redirect to floor plan
+  // Release table manually and redirect to floor plan (blocked after bill print)
   async function handleReleaseTable() {
     if (!activeTableId) return
+    if (isBillLocked) {
+      alert("Bill has already been printed. Please settle payment to release this table.")
+      return
+    }
     try {
       await api.post(`/tables/${activeTableId}/release`)
       navigateToTables(`Table ${tableDisplayNum} released and ready for next customer.`)
     } catch (err) {
       console.error("Failed to release table", err)
-      alert("Failed to release table. Please try again.")
+      const axiosError = err as AxiosError<{ message?: string }>
+      alert(axiosError.response?.data?.message || "Failed to release table. Please try again.")
     }
   }
 
@@ -1021,7 +1071,7 @@ function MenusContent() {
 
   const [isBilling, setIsBilling] = useState(false)
 
-  // Direct Bill & Auto-Print Handler (Direct print on Bill button)
+  // Direct Bill & Auto-Print Handler (Locks order immediately on backend + UI so items can NEVER be removed after billing!)
   const handleDirectBillAndPrint = async () => {
     if (!cart.items || cart.items.length === 0) {
       alert("No dishes in the ticket to bill.")
@@ -1029,23 +1079,33 @@ function MenusContent() {
     }
 
     setIsBilling(true)
-    const receiptToPrint: CartData = { ...cart }
+    const lockedCart: CartData = { ...cart, billPrinted: true }
+    setCart(lockedCart)
+    if (activeTableId) {
+      setCached(`cart:${activeTableId}`, lockedCart, false)
+    }
 
     try {
-      // 1. Immediately launch thermal print dialog without blocking network latency
-      handlePrintReceipt(receiptToPrint)
+      // 1. Persist billPrinted lock on backend FIRST so table is guaranteed OCCUPIED + Unsettled + Locked before returning to Floors & Tables
+      if (activeTableId) {
+        try {
+          const res = await api.post('/bill/print', { tableId: activeTableId, orderId: cart._id })
+          if (res?.data?.data) {
+            setCart(res.data.data)
+            setCached(`cart:${activeTableId}`, res.data.data, false)
+          }
+          invalidatePosCache("tables:")
+        } catch (e) {
+          console.warn("Failed to mark bill printed:", e)
+        }
 
-      // 2. In parallel background, confirm any pending items so kitchen is notified
-      if (hasPendingItems && activeTableId) {
-        api.post('/take/order', { tableId: activeTableId })
-          .then((res) => {
-            if (res?.data?.data) {
-              setCart(res.data.data)
-              fetchTables()
-            }
-          })
-          .catch((e) => console.warn("Background KOT sync on bill print:", e))
+        if (hasPendingItems) {
+          api.post('/take/order', { tableId: activeTableId }).catch(() => {})
+        }
       }
+
+      // 2. Launch thermal print dialog (redirects back to Floors & Tables once printed)
+      handlePrintReceipt(lockedCart)
     } catch (err) {
       console.error("Failed to print bill", err)
       alert("Failed to print bill. Please try again.")
@@ -1074,92 +1134,104 @@ function MenusContent() {
         qty={qty}
         inCart={inCart}
         itemId={itemId}
+        isBillLocked={isBillLocked}
         onAddItem={handleAddItem}
         onUpdateQuantity={handleUpdateQuantity}
-        onCancelItemTarget={setCancelItemTarget}
+        onCancelItemTarget={(target) => {
+          if (isBillLocked) {
+            alert("Bill has already been printed. Items cannot be removed after printing the bill.")
+            return
+          }
+          setCancelItemTarget(target)
+        }}
       />
     )
   }
 
+  const totalCartItemsQty = cart.items.reduce((acc, i) => acc + (i.quantity || 1), 0)
+
   return (
-    <div className="h-[calc(100vh-65px)] flex flex-row bg-slate-50 relative overflow-hidden w-full min-w-0 max-w-full">
+    <div className="h-[calc(100vh-56px)] flex flex-col md:flex-row bg-slate-50 relative overflow-hidden w-full min-w-0 max-w-full">
       
       {/* 1. LEFT COLUMN: MENU */}
-      <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full border-r border-slate-200 bg-white overflow-hidden">
+      <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full md:border-r border-slate-200 bg-white overflow-hidden">
         
-        {/* Menu Header */}
-        <div className="p-3 sm:p-4 border-b border-slate-100 space-y-2.5 shrink-0 min-w-0 w-full">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center">
-              <span className="mr-2 p-1.5 bg-red-100 rounded-lg text-[#e02424]">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        {/* Menu Header (Compact & Small-Screen Optimized) */}
+        <div className="px-2.5 sm:px-3.5 py-2 sm:py-2.5 border-b border-slate-100 space-y-2 shrink-0 min-w-0 w-full">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <h2 className="text-base sm:text-lg font-black text-slate-900 tracking-tight flex items-center shrink-0">
+              <span className="mr-1.5 p-1 sm:p-1.5 bg-red-100 rounded-lg text-[#e02424] shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 11V9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2"/><path d="M3 11v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M7 11v4"/><path d="M11 11v4"/><path d="M15 11v4"/><path d="M19 11v4"/><path d="M5 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/><path d="M2 19h20"/>
                 </svg>
               </span>
-              Menu
+              <span>Menu</span>
             </h2>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none min-w-0">
               <button
                 type="button"
                 onClick={() => navigateToTables()}
-                className="text-xs font-bold text-gray-700 hover:text-slate-900 transition flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 shadow-2xs cursor-pointer"
+                className="text-[11px] font-bold text-gray-700 hover:text-slate-900 transition flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
                 title="Return to Floors & Tables"
               >
-                <FiArrowLeft size={13} /> Floors & Tables
+                <FiArrowLeft size={12} className="shrink-0" />
+                <span className="hidden sm:inline">Floors & Tables</span>
+                <span className="sm:hidden">Tables</span>
               </button>
 
               <Link
                 href="/user-dashboard/menu-management"
-                className="text-xs font-bold text-gray-700 hover:text-[#e02424] transition flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 shadow-2xs"
+                className="text-[11px] font-bold text-gray-700 hover:text-[#e02424] transition flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 shadow-2xs whitespace-nowrap shrink-0"
               >
-                <FiPlus size={13} className="text-[#e02424]" /> Add / Manage Dishes
+                <FiPlus size={12} className="text-[#e02424] shrink-0" />
+                <span className="hidden xl:inline">Add / Manage Dishes</span>
+                <span className="xl:hidden">Manage</span>
               </Link>
 
               <button
+                type="button"
                 onClick={() => setShowManualItemModal(true)}
-                className="text-xs font-black uppercase tracking-widest text-[#e02424] hover:text-red-700 transition-colors flex items-center cursor-pointer px-2 py-1.5"
+                className="text-[11px] font-black uppercase tracking-wider text-[#e02424] hover:bg-red-50 transition-colors flex items-center gap-1 cursor-pointer px-2 py-1.5 rounded-lg whitespace-nowrap shrink-0"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="mr-1">
-                  <path d="M12 5v14"/><path d="M5 12h14"/>
-                </svg>
-                + Manual Item
+                <FiPlus size={13} className="shrink-0" />
+                <span>Manual Item</span>
               </button>
             </div>
           </div>
 
-          {/* Search Bar & Diet Filters Row */}
-          <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+          {/* Search Bar & Diet Filters Row (Scrollable pills so icons never overflow) */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
             {/* Search Bar */}
-            <div className="relative group flex-1 min-w-[200px]">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 group-focus-within:text-[#e02424] transition-colors">
-                <FiSearch size={16} />
+            <div className="relative group flex-1 min-w-[160px]">
+              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-[#e02424] transition-colors">
+                <FiSearch size={14} />
               </div>
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search menu items..."
-                className="block w-full pl-10 pr-8 py-2 border border-slate-200 rounded-xl leading-5 bg-slate-50 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#e02424] focus:border-transparent transition-all text-sm font-medium text-slate-800"
+                className="block w-full pl-8 pr-7 py-1.5 border border-slate-200 rounded-xl leading-5 bg-slate-50 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#e02424] focus:border-transparent transition-all text-xs sm:text-sm font-medium text-slate-800"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
-                  className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
+                  className="absolute inset-y-0 right-0 pr-2 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
                   title="Clear search"
                 >
-                  <FiX size={15} />
+                  <FiX size={14} />
                 </button>
               )}
             </div>
 
             {/* Diet Segmented Switch */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 shrink-0">
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 overflow-x-auto scrollbar-none shrink-0 max-w-full">
               <button
                 type="button"
                 onClick={() => setDietFilter("all")}
-                className={`px-2.5 py-1 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                className={`px-2 py-1 rounded-lg text-[11px] font-black uppercase tracking-wide transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   dietFilter === "all"
                     ? "bg-white text-slate-900 shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
@@ -1171,13 +1243,13 @@ function MenusContent() {
               <button
                 type="button"
                 onClick={() => setDietFilter("veg")}
-                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-black uppercase tracking-wide transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   dietFilter === "veg"
                     ? "bg-emerald-600 text-white shadow-xs"
                     : "text-emerald-700 hover:bg-emerald-50/80"
                 }`}
               >
-                <span className="w-2.5 h-2.5 rounded-xs border border-current flex items-center justify-center">
+                <span className="w-2.5 h-2.5 rounded-xs border border-current flex items-center justify-center shrink-0">
                   <span className="w-1 h-1 rounded-full bg-current" />
                 </span>
                 <span>Veg ({totalVegCount})</span>
@@ -1186,13 +1258,13 @@ function MenusContent() {
               <button
                 type="button"
                 onClick={() => setDietFilter("non_veg")}
-                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-black uppercase tracking-wide transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   dietFilter === "non_veg"
                     ? "bg-rose-700 text-white shadow-xs"
                     : "text-rose-700 hover:bg-rose-50/80"
                 }`}
               >
-                <span className="w-2.5 h-2.5 rounded-xs border border-current flex items-center justify-center">
+                <span className="w-2.5 h-2.5 rounded-xs border border-current flex items-center justify-center shrink-0">
                   <span className="w-1 h-1 rounded-full bg-current" />
                 </span>
                 <span>Non-Veg ({totalNonVegCount})</span>
@@ -1201,40 +1273,74 @@ function MenusContent() {
               <button
                 type="button"
                 onClick={() => setDietFilter("selected")}
-                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-black uppercase tracking-wide transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   dietFilter === "selected"
                     ? "bg-[#e02424] text-white shadow-xs"
                     : "text-slate-700 hover:text-[#e02424] hover:bg-red-50/80"
                 }`}
               >
-                <FiCheckCircle size={11} className={dietFilter === "selected" ? "text-white" : "text-[#e02424]"} />
+                <FiCheckCircle size={11} className={`shrink-0 ${dietFilter === "selected" ? "text-white" : "text-[#e02424]"}`} />
                 <span>In Order ({cart.items.length})</span>
               </button>
             </div>
           </div>
+
+          {/* Mobile/Small-Tablet Horizontal Category Strip (< md) */}
+          <div className="flex md:hidden items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+            <button
+              type="button"
+              onClick={() => handleSelectCategory("all")}
+              className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider whitespace-nowrap shrink-0 cursor-pointer ${
+                selectedCategory.trim().toLowerCase() === "all"
+                  ? "bg-slate-900 text-white"
+                  : "bg-slate-100 text-slate-700"
+              }`}
+            >
+              All ({menuItems.length})
+            </button>
+            {categories.map((cat) => {
+              const normalized = cat.trim().toLowerCase()
+              const count = categoryCounts[normalized] || 0
+              const isSelected = selectedCategory.trim().toLowerCase() === normalized
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => handleSelectCategory(cat)}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider whitespace-nowrap shrink-0 cursor-pointer ${
+                    isSelected
+                      ? "bg-[#e02424] text-white"
+                      : "bg-slate-100 text-slate-700"
+                  }`}
+                >
+                  {cat} ({count})
+                </button>
+              )
+            })}
+          </div>
         </div>
 
-        {/* Menu Body: Left Categories Column + Right Dishes Grid */}
+        {/* Menu Body: Left Categories Column (md+) + Right Dishes Grid */}
         <div className="flex-1 flex flex-row min-h-0 min-w-0 overflow-hidden">
           
-          {/* 🏷️ CATEGORIES SIDEBAR ON THE LEFT */}
-          <div className="w-48 sm:w-52 lg:w-56 shrink-0 border-r border-slate-200 bg-slate-50/70 flex flex-col h-full overflow-hidden select-none">
-            <div className="px-3.5 py-2.5 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
-                <FiLayers className="text-[#e02424]" size={15} />
-                Categories
+          {/* 🏷️ CATEGORIES SIDEBAR ON THE LEFT (Compact on small laptops/tablets) */}
+          <div className="hidden md:flex w-36 lg:w-44 xl:w-48 shrink-0 border-r border-slate-200 bg-slate-50/70 flex-col h-full overflow-hidden select-none">
+            <div className="px-2.5 py-2 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-800 flex items-center gap-1 truncate">
+                <FiLayers className="text-[#e02424] shrink-0" size={13} />
+                <span>Categories</span>
               </span>
-              <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/80">
+              <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/80 shrink-0">
                 {categories.length + 1}
               </span>
             </div>
 
             {/* Scrollable category list */}
-            <div className="flex-1 overflow-y-auto p-2 space-y-1">
+            <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
               <button
                 type="button"
                 onClick={() => handleSelectCategory("all")}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer text-left ${
+                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wide transition cursor-pointer text-left ${
                   selectedCategory.trim().toLowerCase() === "all"
                     ? "bg-slate-900 text-white shadow-xs"
                     : "text-slate-700 hover:bg-slate-200/80 hover:text-slate-900"
@@ -1242,7 +1348,7 @@ function MenusContent() {
               >
                 <span className="truncate">All Categories</span>
                 <span
-                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold ml-1.5 shrink-0 ${
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ml-1 shrink-0 ${
                     selectedCategory.trim().toLowerCase() === "all"
                       ? "bg-white/20 text-white"
                       : "bg-slate-200 text-slate-600"
@@ -1262,7 +1368,7 @@ function MenusContent() {
                     key={cat}
                     type="button"
                     onClick={() => handleSelectCategory(cat)}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer text-left ${
+                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wide transition cursor-pointer text-left ${
                       isSelected
                         ? "bg-[#e02424] text-white shadow-xs shadow-red-200"
                         : "text-slate-700 hover:bg-slate-200/80 hover:text-slate-900"
@@ -1272,7 +1378,7 @@ function MenusContent() {
                       {cat}
                     </span>
                     <span
-                      className={`text-[10px] px-2 py-0.5 rounded-full font-bold ml-1.5 shrink-0 ${
+                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ml-1 shrink-0 ${
                         isSelected
                           ? "bg-white/20 text-white"
                           : "bg-slate-200 text-slate-600"
@@ -1287,7 +1393,7 @@ function MenusContent() {
           </div>
 
           {/* 🍽️ RIGHT: Dishes Grid */}
-          <div className="flex-1 overflow-y-auto p-3 sm:p-4 bg-slate-50/50 space-y-4 min-w-0">
+          <div className="flex-1 overflow-y-auto p-2.5 sm:p-3.5 pb-20 md:pb-4 bg-slate-50/50 space-y-4 min-w-0">
             {/* Active Category Banner (if filtered) */}
             {selectedCategory.trim().toLowerCase() !== "all" && (
               <div className="flex items-center justify-between bg-white px-3.5 py-2 rounded-xl border border-slate-200 text-xs shadow-2xs">
@@ -1377,7 +1483,7 @@ function MenusContent() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-2.5">
                       {vegDishes.map((item) => renderDishCard(item, true))}
                     </div>
                   </div>
@@ -1400,7 +1506,7 @@ function MenusContent() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-2.5">
                       {nonVegDishes.map((item) => renderDishCard(item, false))}
                     </div>
                   </div>
@@ -1412,64 +1518,123 @@ function MenusContent() {
 
       </div>
 
-      {/* 2. RIGHT COLUMN: CURRENT ORDER PANEL - Always visible, fixed width */}
-      <div className="w-[340px] lg:w-[360px] flex flex-col bg-white border-l border-slate-200 h-full shrink-0 min-h-0 min-w-0 z-20">
-        
-        {/* Table Header */}
-        <div className="px-3.5 py-2.5 bg-white border-b border-slate-100 flex items-center justify-between shrink-0 min-w-0 z-20">
-          <div className="flex items-center space-x-2.5 min-w-0">
-            <div className="w-9 h-9 bg-[#e02424] rounded-xl flex items-center justify-center text-white shadow-md shadow-red-200 shrink-0">
-              <span className="text-sm font-black">{tableDisplayNum}</span>
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <h2 className="text-sm font-black text-slate-900 tracking-tight leading-tight truncate">Order Details</h2>
-                {cart.items.length > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-red-50 text-[#e02424] border border-red-100 shrink-0">
-                    {cart.items.reduce((acc, i) => acc + (i.quantity || 1), 0)} items
-                  </span>
-                )}
-              </div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
-                {areaDisplayName}
-              </span>
+      {/* MOBILE FLOATING ORDER BAR (< md screens) */}
+      <div className="md:hidden fixed bottom-3 inset-x-3 z-30">
+        <button
+          type="button"
+          onClick={() => setShowMobileCart(true)}
+          className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-slate-900 text-white shadow-2xl border border-slate-700 active:scale-98 transition cursor-pointer"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-7 h-7 rounded-lg bg-[#e02424] flex items-center justify-center font-black text-xs shrink-0">
+              {tableDisplayNum}
+            </span>
+            <div className="text-left min-w-0">
+              <p className="text-xs font-black leading-tight truncate">
+                {totalCartItemsQty > 0 ? `${totalCartItemsQty} Items in Order` : "View Table Order"}
+              </p>
+              <p className="text-[10px] text-slate-300 font-semibold">
+                {isBillLocked ? "Bill Printed • Tap to Pay" : "Tap to Review, Bill or Pay"}
+              </p>
             </div>
           </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-sm font-black text-amber-300 tabular-nums">
+              ₹{(cart.totalAmount || 0).toFixed(2)}
+            </span>
+            <FiShoppingBag size={16} className="text-red-400" />
+          </div>
+        </button>
+      </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            {cart.items.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowCancelBillConfirm(true)}
-                className="px-2 py-1 text-[9px] font-bold uppercase rounded-lg bg-red-50 text-[#e02424] border border-red-200 hover:bg-red-100 transition cursor-pointer flex items-center gap-1 shadow-2xs"
-                title="Cancel this order / bill completely"
-              >
-                <FiTrash2 size={10} />
-                <span>Cancel Bill</span>
-              </button>
-            )}
-            {table?.availabilityStatus === "OCCUPIED" && (
-              <button
-                type="button"
-                onClick={handleReleaseTable}
-                className="px-2 py-1 text-[9px] font-bold uppercase rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer"
-                title="Mark this table as available and clear cart"
-              >
-                Release
-              </button>
-            )}
+      {/* MOBILE BACKDROP WHEN ORDER DRAWER IS OPEN */}
+      {showMobileCart && (
+        <div
+          onClick={() => setShowMobileCart(false)}
+          className="md:hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-40"
+        />
+      )}
+
+      {/* 2. RIGHT COLUMN: CURRENT ORDER PANEL (Slide-over drawer on < md, compact fixed width on md+) */}
+      <div
+        className={`${
+          showMobileCart ? "fixed inset-y-0 right-0 flex w-[92vw] max-w-[360px] shadow-2xl z-50" : "hidden md:flex"
+        } md:relative md:w-[300px] lg:w-[325px] xl:w-[355px] flex-col bg-white border-l border-slate-200 h-full shrink-0 min-h-0 min-w-0 md:z-20`}
+      >
+        
+        {/* Table Header (Overflow-safe, compact, shows Bill-Locked badge) */}
+        <div className="px-3 py-2.5 bg-white border-b border-slate-100 space-y-2 shrink-0 min-w-0 z-20">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 bg-[#e02424] rounded-xl flex items-center justify-center text-white shadow-sm shadow-red-200 shrink-0">
+                <span className="text-xs font-black">{tableDisplayNum}</span>
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <h2 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight leading-tight truncate">Order Details</h2>
+                  {cart.items.length > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-red-50 text-[#e02424] border border-red-100 shrink-0 whitespace-nowrap">
+                      {totalCartItemsQty} items
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
+                  {areaDisplayName}
+                </span>
+              </div>
+            </div>
+
             <button
-              onClick={() => navigateToTables()}
-              className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-slate-400 hover:text-slate-700 group cursor-pointer"
-              title="Back to Floors & Tables"
+              type="button"
+              onClick={() => {
+                if (showMobileCart) {
+                  setShowMobileCart(false)
+                } else {
+                  navigateToTables()
+                }
+              }}
+              className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-slate-400 hover:text-slate-700 group cursor-pointer shrink-0"
+              title={showMobileCart ? "Close Order Panel" : "Back to Floors & Tables"}
             >
-              <FiX size={18} className="group-hover:rotate-90 transition-transform" />
+              <FiX size={17} className="group-hover:rotate-90 transition-transform" />
             </button>
           </div>
+
+          {/* Action Strip OR Bill-Printed Lock Notice */}
+          {isBillLocked && cart.items.length > 0 ? (
+            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-bold">
+              <FiLock size={11} className="text-amber-600 shrink-0" />
+              <span className="truncate">Bill Printed — Removal & Cancel Locked</span>
+            </div>
+          ) : (cart.items.length > 0 || table?.availabilityStatus === "OCCUPIED") && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {cart.items.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowCancelBillConfirm(true)}
+                  className="px-2 py-1 text-[10px] font-bold uppercase rounded-lg bg-red-50 text-[#e02424] border border-red-200 hover:bg-red-100 transition cursor-pointer flex items-center gap-1 shadow-2xs whitespace-nowrap"
+                  title="Cancel this order / bill completely"
+                >
+                  <FiTrash2 size={10} className="shrink-0" />
+                  <span>Cancel Bill</span>
+                </button>
+              )}
+              {table?.availabilityStatus === "OCCUPIED" && (
+                <button
+                  type="button"
+                  onClick={handleReleaseTable}
+                  className="px-2 py-1 text-[10px] font-bold uppercase rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer whitespace-nowrap"
+                  title="Mark this table as available and clear cart"
+                >
+                  Release
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Order Items List - High Visibility Compact POS Rows */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-1.5 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-slate-50 min-w-0">
+        {/* Order Items List - Overflow-Proof Compact POS Rows */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-2.5 py-2 space-y-1.5 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-slate-50 min-w-0">
           {cart.items.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-slate-400 p-6 text-center">
               <div className="bg-slate-50 p-4 rounded-full mb-2 text-slate-400">
@@ -1499,53 +1664,57 @@ function MenusContent() {
               return (
                 <div
                   key={itemId}
-                  className={`py-2 px-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 min-w-0 ${
+                  className={`py-2 px-2 rounded-xl border transition-all flex items-center justify-between gap-1.5 min-w-0 overflow-hidden ${
                     isOrdered
-                      ? "bg-slate-50/80 border-slate-200/80 opacity-90"
+                      ? "bg-slate-50/80 border-slate-200/80 opacity-95"
                       : "bg-white border-slate-200/70 hover:border-red-200 hover:shadow-xs"
                   }`}
                 >
                   {/* Left: Item name and unit price & tags */}
-                  <div className="flex-1 min-w-0 pr-1">
-                    <h4 className="font-bold text-slate-900 text-xs sm:text-[13px] leading-snug truncate" title={item.name}>
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-bold text-slate-900 text-xs leading-snug truncate" title={item.name}>
                       {item.name}
                     </h4>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <span className="text-[11px] font-bold text-slate-500">
+                    <div className="flex items-center gap-1 mt-0.5 flex-wrap">
+                      <span className="text-[10px] font-bold text-slate-500 tabular-nums">
                         ₹{Number(item.price).toFixed(2)}
                       </span>
                       {item.isManual && (
-                        <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[8px] font-bold bg-amber-50 text-amber-700 border border-amber-200 uppercase">
+                        <span className="inline-flex items-center px-1 py-0.2 rounded text-[8px] font-bold bg-amber-50 text-amber-700 border border-amber-200 uppercase">
                           Manual
                         </span>
                       )}
                       {isOrdered && (
-                        <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[8px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">
+                        <span className="inline-flex items-center px-1 py-0.2 rounded text-[8px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">
                           {item.kitchenStatus}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Right: Stepper, Item Total, and Remove */}
-                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  {/* Right: Stepper, Item Total, and Remove (never clips or overflows!) */}
+                  <div className="flex items-center gap-1 shrink-0">
                     {/* Stepper */}
-                    <div className="flex items-center bg-slate-100 rounded-lg p-0.5 border border-slate-200/80">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (item.quantity <= 1) {
-                            setCancelItemTarget(item)
-                          } else {
-                            handleUpdateQuantity(itemId, 'decrease', item)
-                          }
-                        }}
-                        className="w-5 h-5 flex items-center justify-center rounded hover:bg-white text-slate-600 transition-all active:scale-90 cursor-pointer"
-                        title="Decrease or cancel dish"
-                      >
-                        <FiMinus size={10} />
-                      </button>
-                      <span className="w-5 text-center font-black text-slate-900 text-xs">{item.quantity}</span>
+                    <div className="flex items-center bg-slate-100 rounded-lg p-0.5 border border-slate-200/80 shrink-0">
+                      {!isBillLocked && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (item.quantity <= 1) {
+                              setCancelItemTarget(item)
+                            } else {
+                              handleUpdateQuantity(itemId, 'decrease', item)
+                            }
+                          }}
+                          className="w-5 h-5 flex items-center justify-center rounded hover:bg-white text-slate-600 transition-all active:scale-90 cursor-pointer"
+                          title="Decrease or cancel dish"
+                        >
+                          <FiMinus size={10} />
+                        </button>
+                      )}
+                      <span className="min-w-[18px] px-0.5 text-center font-black text-slate-900 text-[11px] tabular-nums">
+                        {item.quantity}
+                      </span>
                       <button
                         type="button"
                         onClick={() => handleUpdateQuantity(itemId, 'increase', item)}
@@ -1557,19 +1726,28 @@ function MenusContent() {
                     </div>
 
                     {/* Total for item */}
-                    <div className="w-12 text-right">
-                      <span className="font-bold text-slate-900 text-xs sm:text-[13px]">₹{itemTotal}</span>
-                    </div>
+                    <span className="min-w-[52px] text-right font-bold text-slate-900 text-xs tabular-nums shrink-0">
+                      ₹{itemTotal}
+                    </span>
 
-                    {/* Delete / Cancel Item */}
-                    <button
-                      type="button"
-                      onClick={() => setCancelItemTarget(item)}
-                      className="text-slate-300 hover:text-red-500 transition-colors p-1 active:scale-90 cursor-pointer"
-                      title="Cancel or remove dish"
-                    >
-                      <FiTrash2 size={13} />
-                    </button>
+                    {/* Delete / Cancel Item (Strictly hidden once Bill is Printed!) */}
+                    {isBillLocked ? (
+                      <span
+                        className="w-5 h-5 flex items-center justify-center text-amber-500 shrink-0"
+                        title="Locked after bill print"
+                      >
+                        <FiLock size={11} />
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setCancelItemTarget(item)}
+                        className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors active:scale-90 cursor-pointer shrink-0"
+                        title="Cancel or remove dish"
+                      >
+                        <FiTrash2 size={12} />
+                      </button>
+                    )}
                   </div>
                 </div>
               )
@@ -1578,31 +1756,32 @@ function MenusContent() {
         </div>
 
         {/* Billing Section (Streamlined & Compact POS Footer) */}
-        <div className="border-t border-slate-200 bg-white px-3.5 py-2.5 shrink-0 shadow-lg space-y-1.5 z-10 min-w-0">
+        <div className="border-t border-slate-200 bg-white px-3 py-2.5 shrink-0 shadow-lg space-y-1.5 z-10 min-w-0">
           {/* Subtotal & Taxes breakdown */}
           <div className="space-y-1 text-xs">
             <div className="flex items-center justify-between text-slate-600">
               <span className="font-bold text-[11px] uppercase tracking-wider text-slate-400">Subtotal</span>
-              <span className="font-black text-slate-900 text-xs sm:text-sm">
+              <span className="font-black text-slate-900 text-xs sm:text-sm tabular-nums">
                 ₹{(cart.subtotal || 0).toFixed(2)}
               </span>
             </div>
 
-            {/* GST 5% Toggle Switch inline */}
+            {/* GST 5% Toggle Switch inline (disabled once bill is printed) */}
             <div className="flex items-center justify-between py-0.5">
               <div className="flex items-center gap-1.5">
                 <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Apply GST (5%)</span>
-                <label className="relative inline-flex items-center cursor-pointer">
+                <label className={`relative inline-flex items-center ${isBillLocked ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}>
                   <input
                     type="checkbox"
                     checked={cart.gstEnabled}
+                    disabled={isBillLocked}
                     onChange={handleToggleGst}
                     className="sr-only peer"
                   />
                   <div className="w-7 h-4 bg-slate-200 rounded-full peer peer-checked:bg-[#e02424] transition-all after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:after:translate-x-3 shadow-inner" />
                 </label>
               </div>
-              <span className="font-bold text-slate-700 text-xs">
+              <span className="font-bold text-slate-700 text-xs tabular-nums">
                 {cart.gstEnabled ? `₹${(cart.gstAmount || 0).toFixed(2)}` : "₹0.00"}
               </span>
             </div>
@@ -1682,7 +1861,7 @@ function MenusContent() {
                 title="Print Bill Directly (TVS RP3160)"
               >
                 <FiPrinter className={`mr-1.5 text-xs ${isBilling ? "animate-spin text-[#e02424]" : ""}`} />
-                {isBilling ? "Printing..." : "Bill"}
+                {isBilling ? "Printing..." : cart.billPrinted ? "Reprint Bill" : "Bill"}
               </button>
 
               <button

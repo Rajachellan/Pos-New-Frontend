@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, Suspense } from "react";
+import React, { useState, useEffect, useMemo, Suspense, useDeferredValue } from "react";
 import { useSearchParams } from "next/navigation";
 import api from "../../services/api";
 import { motion, AnimatePresence } from "framer-motion";
@@ -20,6 +20,13 @@ import {
   FiFilter,
   FiArrowRight,
   FiTrendingUp,
+  FiTag,
+  FiLayers,
+  FiChevronDown,
+  FiChevronUp,
+  FiChevronLeft,
+  FiChevronRight,
+  FiLock,
 } from "react-icons/fi";
 import { MdTableRestaurant, MdDateRange } from "react-icons/md";
 import { useAuth } from "@/src/app/context/AuthContext";
@@ -49,9 +56,27 @@ interface Order {
   totalAmount: number;
   paymentMethod?: string;
   status: "PENDING" | "ORDERED" | "PREPARING" | "READY" | "COMPLETED" | "CANCELLED";
+  billPrinted?: boolean;
   notes?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+interface MenuLookupItem {
+  _id: string;
+  name: string;
+  category?: string;
+  price?: number;
+}
+
+// Normalize common spelling variants (e.g. biryani / biriyani) so item search always matches
+function normalizeFoodText(str: string): string {
+  return (str || "")
+    .toLowerCase()
+    .trim()
+    .replace(/biriyani/g, "biryani")
+    .replace(/briyani/g, "biryani")
+    .replace(/\s+/g, " ");
 }
 
 interface Summary {
@@ -195,7 +220,21 @@ function OrderHistoryContent() {
   const [loading, setLoading] = useState(() => !initialCachedHistory);
   const [selectedStatus, setSelectedStatus] = useState<string>(tabParam ? tabParam.toUpperCase() : "ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+
+  // Item & Category Sales Filter States
+  const [menuCatalog, setMenuCatalog] = useState<MenuLookupItem[]>(() => getCached<MenuLookupItem[]>("menus") || []);
+  const [selectedItemCategory, setSelectedItemCategory] = useState<string>("ALL");
+  const [selectedItemName, setSelectedItemName] = useState<string>("ALL");
+  const [itemFilterQuery, setItemFilterQuery] = useState<string>("");
+  const deferredItemFilterQuery = useDeferredValue(itemFilterQuery);
+  const [showItemBreakdownTable, setShowItemBreakdownTable] = useState<boolean>(false);
+  const [itemSortBy, setItemSortBy] = useState<"qty" | "revenue">("qty");
+
+  // Client-side pagination for instant rendering even with 500+ orders
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(25);
 
   // Date Filtering States
   const [datePreset, setDatePreset] = useState<DatePreset>("ALL");
@@ -253,10 +292,15 @@ function OrderHistoryContent() {
           setSummary(res.data.summary);
         }
         if (isDefaultAllTime) {
-          setCached(`orders:history:${branchKey}`, {
-            orders: res.data.data,
-            summary: res.data.summary || summary,
-          }, false);
+          // Persist latest 150 orders in localStorage for 0ms instant hydration across reloads
+          setCached(
+            `orders:history:${branchKey}`,
+            {
+              orders: Array.isArray(res.data.data) ? res.data.data.slice(0, 150) : [],
+              summary: res.data.summary || summary,
+            },
+            true
+          );
         }
       }
     } catch (err) {
@@ -355,6 +399,18 @@ function OrderHistoryContent() {
 
   useEffect(() => {
     fetchOrders();
+    // Ensure menu catalog is loaded so we can map sold items to categories (e.g. BIRIYANI, MEALS, etc.)
+    if (menuCatalog.length === 0) {
+      api
+        .get("/get/menus")
+        .then((res) => {
+          if (Array.isArray(res.data?.data)) {
+            setMenuCatalog(res.data.data);
+            setCached("menus", res.data.data);
+          }
+        })
+        .catch(() => {});
+    }
 
     const handleBranchChange = () => {
       fetchOrders();
@@ -365,36 +421,236 @@ function OrderHistoryContent() {
     };
   }, []);
 
+  // Reset pagination whenever filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedStatus, deferredSearchQuery, selectedItemCategory, selectedItemName, deferredItemFilterQuery, pageSize]);
+
+  // Fast O(1) dish name -> category lookup from menu catalog
+  const dishCategoryMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of menuCatalog) {
+      if (m.name && m.category) {
+        const cat = m.category.trim().toUpperCase();
+        map.set(m.name.trim().toLowerCase(), cat);
+        map.set(normalizeFoodText(m.name), cat);
+      }
+    }
+    return map;
+  }, [menuCatalog]);
+
+  const resolveItemCategory = (itemName: string): string => {
+    const lower = (itemName || "").trim().toLowerCase();
+    const norm = normalizeFoodText(itemName);
+    const exact = dishCategoryMap.get(lower) || dishCategoryMap.get(norm);
+    if (exact) return exact;
+    if (norm.includes("biryani")) return "BIRIYANI";
+    if (norm.includes("meal")) return "MEALS";
+    if (norm.includes("fried rice")) return "FRIED RICES";
+    if (norm.includes("noodle")) return "NOODLES";
+    if (norm.includes("soup")) return "SOUPS";
+    if (norm.includes("tea") || norm.includes("coffee") || norm.includes("juice") || norm.includes("shake")) return "CAFE & BEVERAGES";
+    return "OTHER ITEMS";
+  };
+
+  // Single-pass status counts
   const statusCounts = useMemo(() => {
+    let completed = 0;
+    let active = 0;
+    let cancelled = 0;
+    for (const o of orders) {
+      if (o.status === "COMPLETED") completed++;
+      else if (o.status === "CANCELLED") cancelled++;
+      else if (o.status === "PENDING" || o.status === "ORDERED" || o.status === "PREPARING" || o.status === "READY") active++;
+    }
     return {
       ALL: orders.length,
-      COMPLETED: orders.filter((o) => o.status === "COMPLETED").length,
-      ACTIVE: orders.filter((o) => ["PENDING", "ORDERED", "PREPARING", "READY"].includes(o.status)).length,
-      CANCELLED: orders.filter((o) => o.status === "CANCELLED").length,
+      COMPLETED: completed,
+      ACTIVE: active,
+      CANCELLED: cancelled,
     };
   }, [orders]);
 
-  // Filter orders based on status & search query
+  // Orders matching selected Status tab (used as base for item-wise sales breakdown)
+  const statusFilteredOrders = useMemo(() => {
+    if (selectedStatus === "ALL") return orders;
+    if (selectedStatus === "ACTIVE") {
+      return orders.filter((o) => ["PENDING", "ORDERED", "PREPARING", "READY"].includes(o.status));
+    }
+    return orders.filter((o) => o.status === selectedStatus);
+  }, [orders, selectedStatus]);
+
+  // Compute Item-Wise & Category-Wise Sales Breakdown in a single O(N) pass!
+  const { itemBreakdown, soldCategories } = useMemo(() => {
+    const itemMap = new Map<
+      string,
+      {
+        name: string;
+        normalizedName: string;
+        category: string;
+        qtySold: number;
+        revenue: number;
+        orderIds: Set<string>;
+      }
+    >();
+    const catStatsMap = new Map<string, { category: string; qtySold: number; revenue: number }>();
+
+    for (const order of statusFilteredOrders) {
+      // Exclude cancelled orders from sales metrics when viewing "ALL"
+      if (selectedStatus === "ALL" && order.status === "CANCELLED") continue;
+      for (const it of order.items || []) {
+        const rawName = (it.name || "").trim();
+        if (!rawName) continue;
+        const key = rawName.toLowerCase();
+        const qty = Number(it.quantity) || 1;
+        const rev = (Number(it.price) || 0) * qty;
+        const cat = resolveItemCategory(rawName);
+
+        const existing = itemMap.get(key);
+        if (existing) {
+          existing.qtySold += qty;
+          existing.revenue += rev;
+          existing.orderIds.add(order._id);
+        } else {
+          itemMap.set(key, {
+            name: rawName,
+            normalizedName: normalizeFoodText(rawName),
+            category: cat,
+            qtySold: qty,
+            revenue: rev,
+            orderIds: new Set([order._id]),
+          });
+        }
+
+        const cStat = catStatsMap.get(cat);
+        if (cStat) {
+          cStat.qtySold += qty;
+          cStat.revenue += rev;
+        } else {
+          catStatsMap.set(cat, { category: cat, qtySold: qty, revenue: rev });
+        }
+      }
+    }
+
+    const itemsArr = Array.from(itemMap.values()).map((entry) => ({
+      name: entry.name,
+      normalizedName: entry.normalizedName,
+      category: entry.category,
+      qtySold: entry.qtySold,
+      revenue: entry.revenue,
+      ordersCount: entry.orderIds.size,
+    }));
+
+    itemsArr.sort((a, b) =>
+      itemSortBy === "revenue" ? b.revenue - a.revenue : b.qtySold - a.qtySold
+    );
+
+    const catsArr = Array.from(catStatsMap.values()).sort((a, b) => b.qtySold - a.qtySold);
+
+    return { itemBreakdown: itemsArr, soldCategories: catsArr };
+  }, [statusFilteredOrders, selectedStatus, dishCategoryMap, itemSortBy]);
+
+  // Filtered items inside breakdown (respects selectedItemCategory + itemFilterQuery)
+  const matchingItemBreakdown = useMemo(() => {
+    const qNorm = normalizeFoodText(deferredItemFilterQuery);
+    return itemBreakdown.filter((it) => {
+      if (selectedItemCategory !== "ALL" && it.category !== selectedItemCategory) return false;
+      if (selectedItemName !== "ALL" && it.name.toLowerCase() !== selectedItemName.toLowerCase()) return false;
+      if (qNorm && !it.normalizedName.includes(qNorm) && !normalizeFoodText(it.category).includes(qNorm)) {
+        return false;
+      }
+      return true;
+    });
+  }, [itemBreakdown, selectedItemCategory, selectedItemName, deferredItemFilterQuery]);
+
+  // Helper to check if a single OrderItem matches the active item/category filter
+  const isItemMatchingActiveFilter = (itemName: string): boolean => {
+    const qNorm = normalizeFoodText(deferredItemFilterQuery);
+    if (selectedItemCategory !== "ALL" && resolveItemCategory(itemName) !== selectedItemCategory) {
+      return false;
+    }
+    if (selectedItemName !== "ALL" && itemName.trim().toLowerCase() !== selectedItemName.toLowerCase()) {
+      return false;
+    }
+    if (qNorm) {
+      const itemNorm = normalizeFoodText(itemName);
+      const catNorm = normalizeFoodText(resolveItemCategory(itemName));
+      if (!itemNorm.includes(qNorm) && !catNorm.includes(qNorm)) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const hasActiveItemFilter =
+    selectedItemCategory !== "ALL" ||
+    selectedItemName !== "ALL" ||
+    deferredItemFilterQuery.trim() !== "";
+
+  // Summary metrics for active item/category filter
+  const activeItemFilterSummary = useMemo(() => {
+    let totalQty = 0;
+    let totalRev = 0;
+    for (const it of matchingItemBreakdown) {
+      totalQty += it.qtySold;
+      totalRev += it.revenue;
+    }
+    return {
+      totalQty,
+      totalRev,
+      uniqueDishes: matchingItemBreakdown.length,
+    };
+  }, [matchingItemBreakdown]);
+
+  // Filter orders based on status, item/category filter, & search query
   const filteredOrders = useMemo(() => {
-    return orders.filter((order) => {
-      const matchesStatus =
-        selectedStatus === "ALL"
-          ? true
-          : selectedStatus === "ACTIVE"
-          ? ["PENDING", "ORDERED", "PREPARING", "READY"].includes(order.status)
-          : order.status === selectedStatus;
+    const q = deferredSearchQuery.trim().toLowerCase();
+    const qNorm = normalizeFoodText(deferredSearchQuery);
+
+    return statusFilteredOrders.filter((order) => {
+      // Item / Category filter
+      if (hasActiveItemFilter) {
+        const hasMatchingItem = (order.items || []).some((it) => isItemMatchingActiveFilter(it.name));
+        if (!hasMatchingItem) return false;
+      }
+
+      if (!q) return true;
 
       const tableNum = order.tableId?.tableNumber ? String(order.tableId.tableNumber) : "";
       const orderNum = order.orderNumber || "";
-      const matchesSearch =
-        order._id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        orderNum.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        tableNum.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        order.items.some((item) => item.name.toLowerCase().includes(searchQuery.toLowerCase()));
-
-      return matchesStatus && matchesSearch;
+      return (
+        order._id.toLowerCase().includes(q) ||
+        orderNum.toLowerCase().includes(q) ||
+        tableNum.toLowerCase().includes(q) ||
+        (order.items || []).some(
+          (item) =>
+            item.name.toLowerCase().includes(q) ||
+            normalizeFoodText(item.name).includes(qNorm)
+        )
+      );
     });
-  }, [orders, selectedStatus, searchQuery]);
+  }, [
+    statusFilteredOrders,
+    deferredSearchQuery,
+    hasActiveItemFilter,
+    selectedItemCategory,
+    selectedItemName,
+    deferredItemFilterQuery,
+    dishCategoryMap,
+  ]);
+
+  // Paginated slice of filteredOrders so DOM stays ultra-light
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / pageSize));
+  const paginatedOrders = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredOrders.slice(start, start + pageSize);
+  }, [filteredOrders, currentPage, pageSize]);
+
+  const clearItemFilters = () => {
+    setSelectedItemCategory("ALL");
+    setSelectedItemName("ALL");
+    setItemFilterQuery("");
+  };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -763,6 +1019,299 @@ function OrderHistoryContent() {
         </div>
       </div>
 
+      {/* ITEM-WISE & CATEGORY-WISE SALES FILTER PANEL */}
+      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs mb-5 space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="p-1.5 rounded-lg bg-red-50 text-[#e02424] shrink-0">
+              <FiTag size={15} />
+            </span>
+            <div>
+              <h3 className="text-xs sm:text-sm font-black text-gray-900 tracking-tight">
+                Filter by Item / Category Sold
+              </h3>
+              <p className="text-[11px] text-gray-500">
+                Check how many Biriyani, Meals, Starters or any specific dish were sold
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Quick Item Keyword Filter (e.g. Biriyani / Chicken / Coffee) */}
+            <div className="relative flex-1 sm:flex-none sm:w-52">
+              <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+              <input
+                type="text"
+                value={itemFilterQuery}
+                onChange={(e) => setItemFilterQuery(e.target.value)}
+                placeholder="Filter item (e.g. Biriyani)..."
+                className="w-full pl-8 pr-7 py-1.5 bg-gray-50 border border-gray-300 rounded-lg text-xs font-medium text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]"
+              />
+              {itemFilterQuery && (
+                <button
+                  type="button"
+                  onClick={() => setItemFilterQuery("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer"
+                >
+                  <FiX size={13} />
+                </button>
+              )}
+            </div>
+
+            {/* Exact Dish Dropdown */}
+            <select
+              value={selectedItemName}
+              onChange={(e) => setSelectedItemName(e.target.value)}
+              className="px-2.5 py-1.5 bg-gray-50 border border-gray-300 rounded-lg text-xs font-semibold text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424] max-w-[200px] cursor-pointer"
+            >
+              <option value="ALL">All Dishes ({itemBreakdown.length})</option>
+              {itemBreakdown
+                .filter((it) => selectedItemCategory === "ALL" || it.category === selectedItemCategory)
+                .map((it) => (
+                  <option key={it.name} value={it.name}>
+                    {it.name} ({it.qtySold} sold)
+                  </option>
+                ))}
+            </select>
+
+            {/* Toggle Full Item Breakdown Table */}
+            <button
+              type="button"
+              onClick={() => setShowItemBreakdownTable((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer whitespace-nowrap ${
+                showItemBreakdownTable
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+              }`}
+            >
+              <FiLayers size={13} />
+              <span>Item Sales Report ({matchingItemBreakdown.length})</span>
+              {showItemBreakdownTable ? <FiChevronUp size={13} /> : <FiChevronDown size={13} />}
+            </button>
+
+            {hasActiveItemFilter && (
+              <button
+                type="button"
+                onClick={clearItemFilters}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 text-[#e02424] border border-red-200 hover:bg-red-100 text-xs font-bold transition cursor-pointer whitespace-nowrap"
+              >
+                <FiX size={12} /> Clear Item Filter
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Category Filter Pills (Dynamically shows sold categories like BIRIYANI, MEALS, STARTERS) */}
+        {soldCategories.length > 0 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedItemCategory("ALL");
+                setSelectedItemName("ALL");
+              }}
+              className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition cursor-pointer shrink-0 ${
+                selectedItemCategory === "ALL"
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              }`}
+            >
+              All Categories
+            </button>
+            {soldCategories.map((c) => {
+              const isSelected = selectedItemCategory === c.category;
+              return (
+                <button
+                  key={c.category}
+                  type="button"
+                  onClick={() => {
+                    setSelectedItemCategory(isSelected ? "ALL" : c.category);
+                    setSelectedItemName("ALL");
+                  }}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                    isSelected
+                      ? "bg-[#e02424] text-white shadow-xs"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  }`}
+                >
+                  <span>{c.category}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                      isSelected ? "bg-white/25 text-white" : "bg-white text-gray-700 border border-gray-200"
+                    }`}
+                  >
+                    {c.qtySold}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Active Item Filter Live Sales Banner */}
+        {hasActiveItemFilter && (
+          <div className="rounded-xl bg-gradient-to-r from-red-50 via-amber-50/70 to-emerald-50 border border-red-200/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="px-2.5 py-1 rounded-lg bg-[#e02424] text-white text-xs font-black uppercase tracking-wider">
+                {selectedItemName !== "ALL"
+                  ? selectedItemName
+                  : itemFilterQuery.trim()
+                  ? `Search: "${itemFilterQuery.trim()}"`
+                  : selectedItemCategory}
+              </span>
+              <span className="text-xs font-bold text-gray-700">
+                <strong className="text-base font-black text-gray-900">{activeItemFilterSummary.totalQty}</strong>{" "}
+                {activeItemFilterSummary.totalQty === 1 ? "Unit" : "Units"} Sold
+              </span>
+              <span className="text-gray-300">•</span>
+              <span className="text-xs font-bold text-gray-700">
+                <strong className="text-gray-900">{filteredOrders.length}</strong>{" "}
+                {filteredOrders.length === 1 ? "Order" : "Orders"}
+              </span>
+              {canViewFinances() && (
+                <>
+                  <span className="text-gray-300">•</span>
+                  <span className="text-xs font-bold text-emerald-800 bg-emerald-100/80 px-2.5 py-0.5 rounded-lg border border-emerald-200">
+                    Item Sales: <strong className="font-black">₹{activeItemFilterSummary.totalRev.toFixed(2)}</strong>
+                  </span>
+                </>
+              )}
+            </div>
+            <span className="text-[11px] font-semibold text-gray-500">
+              {activeItemFilterSummary.uniqueDishes} matching {activeItemFilterSummary.uniqueDishes === 1 ? "dish" : "dishes"} ({activeDateRange.label})
+            </span>
+          </div>
+        )}
+
+        {/* Quick Clickable Top Sold Items Chips (Top 10 matching items) */}
+        {matchingItemBreakdown.length > 0 && !showItemBreakdownTable && (
+          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+            <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 mr-1">
+              Top Sold:
+            </span>
+            {matchingItemBreakdown.slice(0, 10).map((it) => {
+              const isPicked = selectedItemName.toLowerCase() === it.name.toLowerCase();
+              return (
+                <button
+                  key={it.name}
+                  type="button"
+                  onClick={() => setSelectedItemName(isPicked ? "ALL" : it.name)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    isPicked
+                      ? "bg-[#e02424] text-white border-[#e02424] shadow-xs"
+                      : "bg-gray-50 text-gray-700 border-gray-200 hover:border-red-300 hover:bg-red-50/40"
+                  }`}
+                >
+                  <span className="truncate max-w-[160px]">{it.name}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded text-[10px] font-black ${
+                      isPicked ? "bg-white/25 text-white" : "bg-white text-[#e02424] border border-red-100"
+                    }`}
+                  >
+                    ×{it.qtySold}
+                  </span>
+                  {canViewFinances() && (
+                    <span className={`text-[10px] font-bold ${isPicked ? "text-red-100" : "text-gray-400"}`}>
+                      ₹{it.revenue.toFixed(0)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Expandable Full Item-Wise Sales Breakdown Table */}
+        {showItemBreakdownTable && (
+          <div className="pt-2 border-t border-gray-100 space-y-2">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <span className="text-xs font-bold text-gray-700">
+                Complete Item-Wise Sales Breakdown ({matchingItemBreakdown.length} dishes)
+              </span>
+              <div className="flex items-center gap-1 text-[11px]">
+                <span className="text-gray-400 font-semibold mr-1">Sort by:</span>
+                <button
+                  type="button"
+                  onClick={() => setItemSortBy("qty")}
+                  className={`px-2 py-1 rounded-md font-bold cursor-pointer ${
+                    itemSortBy === "qty" ? "bg-slate-900 text-white" : "bg-gray-100 text-gray-600"
+                  }`}
+                >
+                  Qty Sold
+                </button>
+                {canViewFinances() && (
+                  <button
+                    type="button"
+                    onClick={() => setItemSortBy("revenue")}
+                    className={`px-2 py-1 rounded-md font-bold cursor-pointer ${
+                      itemSortBy === "revenue" ? "bg-slate-900 text-white" : "bg-gray-100 text-gray-600"
+                    }`}
+                  >
+                    Revenue (₹)
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {matchingItemBreakdown.length === 0 ? (
+              <p className="text-xs text-gray-400 py-4 text-center">No sold items match this filter.</p>
+            ) : (
+              <div className="max-h-72 overflow-y-auto rounded-xl border border-gray-200">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-gray-50 text-[10px] font-bold uppercase text-gray-500 sticky top-0 border-b border-gray-200">
+                    <tr>
+                      <th className="py-2 px-3">Dish Name</th>
+                      <th className="py-2 px-3">Category</th>
+                      <th className="py-2 px-3 text-right">Qty Sold</th>
+                      <th className="py-2 px-3 text-right">Orders</th>
+                      {canViewFinances() && <th className="py-2 px-3 text-right">Item Sales (₹)</th>}
+                      <th className="py-2 px-3 text-right">Filter</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {matchingItemBreakdown.map((it) => {
+                      const isPicked = selectedItemName.toLowerCase() === it.name.toLowerCase();
+                      return (
+                        <tr
+                          key={it.name}
+                          onClick={() => setSelectedItemName(isPicked ? "ALL" : it.name)}
+                          className={`cursor-pointer transition ${
+                            isPicked ? "bg-red-50/70" : "hover:bg-gray-50"
+                          }`}
+                        >
+                          <td className="py-2 px-3 font-bold text-gray-900">{it.name}</td>
+                          <td className="py-2 px-3">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-600 uppercase">
+                              {it.category}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3 text-right font-black text-[#e02424] tabular-nums">
+                            {it.qtySold}
+                          </td>
+                          <td className="py-2 px-3 text-right font-semibold text-gray-600 tabular-nums">
+                            {it.ordersCount}
+                          </td>
+                          {canViewFinances() && (
+                            <td className="py-2 px-3 text-right font-extrabold text-gray-900 tabular-nums">
+                              ₹{it.revenue.toFixed(2)}
+                            </td>
+                          )}
+                          <td className="py-2 px-3 text-right">
+                            <span className="text-[10px] font-bold text-[#e02424] underline">
+                              {isPicked ? "Selected" : "View Orders"}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Controls & Filter Bar */}
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Status Tabs */}
@@ -850,7 +1399,7 @@ function OrderHistoryContent() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {filteredOrders.map((order) => (
+                {paginatedOrders.map((order) => (
                   <tr key={order._id} className="hover:bg-gray-50/80 transition">
                     <td className="py-3 px-4 font-mono font-bold text-gray-900">
                       {order.orderNumber || `#${order._id.slice(-6).toUpperCase()}`}
@@ -865,20 +1414,41 @@ function OrderHistoryContent() {
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      <span className="inline-flex items-center gap-1 font-bold text-gray-800 bg-gray-100 px-2 py-1 rounded-md">
+                      <span className="inline-flex items-center gap-1 font-bold text-gray-800 bg-gray-100 px-2 py-1 rounded-md whitespace-nowrap">
                         <MdTableRestaurant className="text-[#e02424]" />
-                        Table #{order.tableId?.tableNumber || "N/A"}
+                        {order.orderType === "TAKEAWAY"
+                          ? "Takeaway"
+                          : `Table #${order.tableId?.tableNumber || "N/A"}`}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-gray-700 max-w-xs">
-                      <div className="truncate">
-                        {order.items.map((i) => `${i.name} (x${i.quantity})`).join(", ")}
+                      <div className="flex flex-wrap gap-1">
+                        {(order.items || []).slice(0, 4).map((i, idx) => {
+                          const highlighted = hasActiveItemFilter && isItemMatchingActiveFilter(i.name);
+                          return (
+                            <span
+                              key={idx}
+                              className={`inline-block px-1.5 py-0.5 rounded text-[11px] leading-tight ${
+                                highlighted
+                                  ? "bg-red-100 text-[#e02424] font-black border border-red-200"
+                                  : "text-gray-700"
+                              }`}
+                            >
+                              {i.name} (×{i.quantity})
+                            </span>
+                          );
+                        })}
+                        {(order.items || []).length > 4 && (
+                          <span className="text-[10px] text-gray-400 font-bold self-center">
+                            +{order.items.length - 4} more
+                          </span>
+                        )}
                       </div>
                       <div className="text-[10px] text-gray-400 mt-0.5">
-                        {order.items.reduce((acc, curr) => acc + curr.quantity, 0)} items total
+                        {(order.items || []).reduce((acc, curr) => acc + (curr.quantity || 1), 0)} items total
                       </div>
                     </td>
-                    <td className="py-3 px-4 font-extrabold text-gray-900 text-sm">
+                    <td className="py-3 px-4 font-extrabold text-gray-900 text-sm tabular-nums">
                       ₹{(order.totalAmount || 0).toFixed(2)}
                     </td>
                     <td className="py-3 px-4">
@@ -900,33 +1470,42 @@ function OrderHistoryContent() {
                                 setSettlingOrder(order);
                                 setSettleMethod("CASH");
                               }}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] transition shadow-2xs whitespace-nowrap"
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] transition shadow-2xs whitespace-nowrap cursor-pointer"
                               title="Settle Order & Free Table"
                             >
                               Settle & Free
                             </button>
-                            <button
-                              onClick={() => {
-                                setCancellingOrder(order);
-                                setCancelReason("Cancelled from Order History");
-                              }}
-                              className="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-[10px] transition whitespace-nowrap"
-                              title="Cancel Order"
-                            >
-                              Cancel
-                            </button>
+                            {order.billPrinted ? (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[10px] whitespace-nowrap"
+                                title="Bill already printed — cannot cancel"
+                              >
+                                <FiLock size={10} /> Billed
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  setCancellingOrder(order);
+                                  setCancelReason("Cancelled from Order History");
+                                }}
+                                className="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-[10px] transition whitespace-nowrap cursor-pointer"
+                                title="Cancel Order"
+                              >
+                                Cancel
+                              </button>
+                            )}
                           </>
                         )}
                         <button
                           onClick={() => setSelectedOrder(order)}
-                          className="p-1.5 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 transition"
+                          className="p-1.5 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 transition cursor-pointer"
                           title="View Details"
                         >
                           <FiEye className="text-sm" />
                         </button>
                         <button
                           onClick={() => handlePrintReceipt(order)}
-                          className="p-1.5 rounded-lg bg-[#fdf2f2] text-[#e02424] hover:bg-[#fde8e8] transition"
+                          className="p-1.5 rounded-lg bg-[#fdf2f2] text-[#e02424] hover:bg-[#fde8e8] transition cursor-pointer"
                           title="Print Receipt"
                         >
                           <FiPrinter className="text-sm" />
@@ -937,6 +1516,52 @@ function OrderHistoryContent() {
                 ))}
               </tbody>
             </table>
+
+            {/* Fast Pagination Bar */}
+            {filteredOrders.length > pageSize && (
+              <div className="px-4 py-3 border-t border-gray-200 bg-gray-50/70 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2 text-gray-600">
+                  <span>
+                    Showing{" "}
+                    <strong className="text-gray-900">
+                      {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filteredOrders.length)}
+                    </strong>{" "}
+                    of <strong className="text-gray-900">{filteredOrders.length}</strong> orders
+                  </span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => setPageSize(Number(e.target.value))}
+                    className="ml-2 px-2 py-1 bg-white border border-gray-300 rounded-lg text-xs font-semibold cursor-pointer"
+                  >
+                    <option value={25}>25 / page</option>
+                    <option value={50}>50 / page</option>
+                    <option value={100}>100 / page</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={currentPage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 font-bold hover:bg-gray-100 disabled:opacity-40 cursor-pointer"
+                  >
+                    <FiChevronLeft size={13} /> Prev
+                  </button>
+                  <span className="px-2.5 py-1 font-bold text-gray-700">
+                    Page {currentPage} / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 font-bold hover:bg-gray-100 disabled:opacity-40 cursor-pointer"
+                  >
+                    Next <FiChevronRight size={13} />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1032,15 +1657,17 @@ function OrderHistoryContent() {
                     >
                       <FiCheckCircle /> Settle & Free Table
                     </button>
-                    <button
-                      onClick={() => {
-                        setCancellingOrder(selectedOrder);
-                        setCancelReason("Cancelled from Order History");
-                      }}
-                      className="py-2.5 px-3 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
-                    >
-                      <FiAlertCircle /> Cancel
-                    </button>
+                    {!selectedOrder.billPrinted && (
+                      <button
+                        onClick={() => {
+                          setCancellingOrder(selectedOrder);
+                          setCancelReason("Cancelled from Order History");
+                        }}
+                        className="py-2.5 px-3 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <FiAlertCircle /> Cancel
+                      </button>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <button
