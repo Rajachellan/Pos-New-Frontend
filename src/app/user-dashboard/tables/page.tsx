@@ -514,7 +514,7 @@ export default function FloorsAndTablesPage() {
   }
 
   return (
-    <div className="p-6 md:p-8 bg-[#f8fafc] min-h-screen text-slate-800 relative">
+    <div className="p-4 sm:p-5 bg-[#f8fafc] min-h-screen font-sans text-slate-800 relative">
       {/* Flash Success Notification */}
       <AnimatePresence>
         {flashNotification && (
@@ -543,25 +543,25 @@ export default function FloorsAndTablesPage() {
       </AnimatePresence>
 
       {/* 1. Header Row (Title, Subtitle & Top Right Action Buttons) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-black text-gray-900 tracking-tight">
+          <h1 className="text-xl md:text-2xl font-black text-gray-900 tracking-tight">
             Floors & Tables
           </h1>
-          <p className="text-xs md:text-sm text-gray-500 mt-1">
+          <p className="text-xs text-gray-500 mt-0.5">
             Manage your restaurant floors, areas and tables
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <button
             onClick={() => {
               setFormError("");
               setShowAddAreaModal(true);
             }}
-            className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-300 rounded-xl text-xs font-bold text-gray-800 hover:bg-gray-50 transition shadow-2xs cursor-pointer active:scale-95"
+            className="flex items-center gap-1.5 px-3 py-2 bg-white border border-gray-300 rounded-xl text-xs font-bold text-gray-800 hover:bg-gray-50 transition shadow-2xs cursor-pointer active:scale-95"
           >
-            <FiPlus size={15} /> New Area
+            <FiPlus size={14} /> New Area
           </button>
 
           <button
@@ -569,15 +569,15 @@ export default function FloorsAndTablesPage() {
               setFormError("");
               setShowAddTableModal(true);
             }}
-            className="flex items-center gap-2 px-4 py-2.5 bg-[#e02424] hover:bg-red-700 text-white rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer active:scale-95"
+            className="flex items-center gap-1.5 px-3 py-2 bg-[#e02424] hover:bg-red-700 text-white rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer active:scale-95"
           >
-            <FiPlus size={15} /> New Table
+            <FiPlus size={14} /> New Table
           </button>
         </div>
       </div>
 
       {/* 2. Floor / Area Filter Pills Bar + Status Counts */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-7">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
         {/* Left Side: Filter Pills */}
         <div className="flex items-center gap-2 overflow-x-auto pb-2 lg:pb-0 scrollbar-none">
           {/* All Areas Pill */}
@@ -680,13 +680,13 @@ export default function FloorsAndTablesPage() {
       {loading ? (
         <div className="space-y-8">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="space-y-3">
-              <div className="w-48 h-6 bg-gray-200 rounded-md animate-pulse" />
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={n} className="space-y-2.5">
+              <div className="w-40 h-5 bg-gray-200 rounded-md animate-pulse" />
+              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-2.5">
+                {[1, 2, 3, 4, 5, 6, 7].map((i) => (
                   <div
                     key={i}
-                    className="h-32 bg-white rounded-2xl border border-gray-200 animate-pulse"
+                    className="h-[118px] bg-white rounded-xl border border-gray-200 animate-pulse"
                   />
                 ))}
               </div>
@@ -776,7 +776,7 @@ export default function FloorsAndTablesPage() {
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-2.5">
                   {areaTables.map((table) => {
                     const isOccupied = isTableUnsettled(table);
                     const formattedNum = table.tableNumber
@@ -795,46 +795,39 @@ export default function FloorsAndTablesPage() {
                             `/user-dashboard/menus?tableId=${table._id}&tableNumber=${table.tableNumber}`
                           )
                         }
-                        className={`group bg-white rounded-2xl border transition-all duration-200 cursor-pointer flex flex-col justify-between h-[158px] p-3.5 select-none ${
+                        className={`group bg-white rounded-xl border transition-all duration-150 cursor-pointer flex flex-col justify-between h-[118px] p-2.5 select-none ${
                           isOccupied
-                            ? "border-rose-200/90 shadow-2xs hover:shadow-md hover:border-rose-300 ring-1 ring-rose-500/10"
-                            : "border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-md hover:-translate-y-0.5"
+                            ? "border-rose-200/90 shadow-2xs hover:shadow-sm hover:border-rose-300 ring-1 ring-rose-500/10"
+                            : "border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-sm hover:-translate-y-0.5"
                         }`}
                       >
-                        {/* Top Row: Table Number + Badges */}
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-base font-black text-slate-900 group-hover:text-[#e02424] transition leading-none">
-                              {formattedNum}
-                            </span>
-                            {isOccupied && (
-                              <span className="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 font-mono font-bold text-[9.5px] border border-rose-200/70 leading-none">
-                                {table.activeOrder?.orderNumber || "Bill"}
-                              </span>
-                            )}
-                          </div>
+                        {/* Top Row: Table Number + Status */}
+                        <div className="flex items-center justify-between gap-1 min-w-0">
+                          <span className="text-sm font-extrabold text-slate-900 group-hover:text-[#e02424] transition leading-none truncate">
+                            {formattedNum}
+                          </span>
 
-                          <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="flex items-center gap-1 shrink-0">
                             {isOccupied ? (
-                              <div className="flex items-center gap-1.5">
+                              <>
                                 {table.activeOrder?.billPrinted ? (
                                   <span
-                                    className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-black uppercase tracking-wider"
-                                    title="Bill printed — locked until payment is settled"
+                                    className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-bold uppercase leading-none"
+                                    title="Bill printed — locked until settled"
                                   >
                                     Billed
                                   </span>
                                 ) : (
                                   <span
-                                    className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[9px] font-black uppercase tracking-wider"
+                                    className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[9px] font-bold uppercase leading-none"
                                     title="Unsettled active order"
                                   >
                                     Unsettled
                                   </span>
                                 )}
-                                <span className="relative flex h-2 w-2" title="Occupied / Unsettled table">
+                                <span className="relative flex h-1.5 w-1.5" title="Occupied / Unsettled table">
                                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                                  <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+                                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-rose-500"></span>
                                 </span>
                                 {!table.activeOrder?.billPrinted && (
                                   <button
@@ -843,14 +836,14 @@ export default function FloorsAndTablesPage() {
                                     onClick={(e) => handleReleaseTable(table._id, table.tableNumber, e)}
                                     className="text-slate-300 hover:text-rose-600 p-0.5 rounded transition cursor-pointer"
                                   >
-                                    <FiTrash2 size={12} />
+                                    <FiTrash2 size={11} />
                                   </button>
                                 )}
-                              </div>
+                              </>
                             ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70 leading-none">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                                Available
+                                Free
                               </span>
                             )}
                           </div>
@@ -858,31 +851,28 @@ export default function FloorsAndTablesPage() {
 
                         {/* Middle Section: Metrics or Area Info */}
                         {isOccupied ? (
-                          <div className="py-1 px-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                            <div className="flex flex-col">
-                              <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-wider">
-                                Total
+                          <div className="py-1 px-2 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between gap-1">
+                            <span className="text-sm font-extrabold text-slate-900 tracking-tight leading-none tabular-nums">
+                              ₹{Number(table.activeOrder?.totalAmount || 0).toFixed(2)}
+                            </span>
+                            <div className="text-right leading-tight">
+                              <span className="block text-[9.5px] font-bold text-slate-600">
+                                {table.activeOrder?.itemsCount || 1} {table.activeOrder?.itemsCount === 1 ? "item" : "items"}
                               </span>
-                              <span className="text-base font-black text-slate-900 tracking-tight leading-tight">
-                                ₹{Number(table.activeOrder?.totalAmount || 0).toFixed(2)}
-                              </span>
-                            </div>
-                            <div className="text-right">
-                              <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-white text-slate-700 border border-slate-200/80 shadow-2xs">
-                                {table.activeOrder?.itemsCount || 1} {table.activeOrder?.itemsCount === 1 ? "Item" : "Items"}
-                              </span>
-                              <span className="block text-[9.5px] text-slate-400 font-medium capitalize mt-0.5 truncate max-w-[85px]">
-                                {areaDisplayName}
-                              </span>
+                              {table.activeOrder?.orderNumber && (
+                                <span className="block text-[9px] font-mono text-rose-600 font-semibold">
+                                  {table.activeOrder.orderNumber}
+                                </span>
+                              )}
                             </div>
                           </div>
                         ) : (
-                          <div className="py-1 px-1 flex flex-col justify-center">
-                            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 capitalize">
-                              <FiMapPin size={11} className="text-slate-400 shrink-0" />
+                          <div className="px-0.5 flex flex-col justify-center">
+                            <div className="flex items-center gap-1 text-[10.5px] font-medium text-slate-500 capitalize">
+                              <FiMapPin size={10} className="text-slate-400 shrink-0" />
                               <span className="truncate">{areaDisplayName}</span>
                             </div>
-                            <span className="text-[10.5px] text-slate-400 font-normal mt-0.5">
+                            <span className="text-[10px] text-slate-400 leading-tight mt-0.5">
                               Ready for guests
                             </span>
                           </div>
@@ -891,15 +881,15 @@ export default function FloorsAndTablesPage() {
                         {/* Bottom Row: Actions */}
                         <div>
                           {isOccupied ? (
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-2 gap-1.5">
                               <button
                                 type="button"
                                 onClick={(e) => handleDirectPrintBill(table, e)}
                                 disabled={isPrintingBillId === table._id}
-                                className="flex items-center justify-center gap-1.5 py-1.5 px-2 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 rounded-xl text-xs font-bold border border-slate-200/90 shadow-2xs hover:border-slate-300 transition active:scale-95 cursor-pointer"
+                                className="flex items-center justify-center gap-1 py-1 px-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 rounded-lg text-[11px] font-bold border border-slate-200/90 transition active:scale-95 cursor-pointer"
                                 title="Direct Print TVS Slip (RP3160)"
                               >
-                                <FiPrinter size={12} className={isPrintingBillId === table._id ? "animate-spin text-[#e02424]" : "text-slate-500"} />
+                                <FiPrinter size={11} className={isPrintingBillId === table._id ? "animate-spin text-[#e02424]" : "text-slate-500"} />
                                 <span>{isPrintingBillId === table._id ? "..." : "Bill"}</span>
                               </button>
 
@@ -909,16 +899,16 @@ export default function FloorsAndTablesPage() {
                                   e.stopPropagation();
                                   setSettleTable(table);
                                 }}
-                                className="flex items-center justify-center gap-1.5 py-1.5 px-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-2xs hover:shadow-xs transition active:scale-95 cursor-pointer"
+                                className="flex items-center justify-center gap-1 py-1 px-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition active:scale-95 cursor-pointer"
                                 title="Quick Settle Payment"
                               >
-                                <FiCheckCircle size={12} />
+                                <FiCheckCircle size={11} />
                                 <span>Settle</span>
                               </button>
                             </div>
                           ) : (
-                            <div className="w-full py-1.5 px-2.5 rounded-xl bg-slate-50 group-hover:bg-slate-900 group-hover:text-white text-slate-600 border border-slate-200/80 group-hover:border-slate-900 text-xs font-bold transition-all duration-150 flex items-center justify-center gap-1.5 shadow-2xs">
-                              <FiPlus size={13} className="text-slate-400 group-hover:text-white transition-colors" />
+                            <div className="w-full py-1 px-2 rounded-lg bg-slate-50 group-hover:bg-slate-900 group-hover:text-white text-slate-600 border border-slate-200/80 group-hover:border-slate-900 text-[11px] font-bold transition-all duration-150 flex items-center justify-center gap-1">
+                              <FiPlus size={11} className="text-slate-400 group-hover:text-white transition-colors" />
                               <span>Take Order</span>
                             </div>
                           )}
