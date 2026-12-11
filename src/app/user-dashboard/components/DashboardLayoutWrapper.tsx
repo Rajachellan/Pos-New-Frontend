@@ -56,20 +56,20 @@ export default function DashboardLayoutWrapper({
   }
 
   return (
-    <section className="flex min-h-screen bg-slate-50/60 relative">
+    <section className="flex h-screen w-full overflow-hidden bg-slate-50/80 relative font-sans">
       <Sidebar
         mobileOpen={mobileSidebarOpen}
         setMobileOpen={setMobileSidebarOpen}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
       />
-      <div className="flex-1 flex flex-col min-w-0 w-full overflow-x-clip">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full overflow-hidden">
         <Navbar
           onToggleMobileMenu={() => setMobileSidebarOpen(!mobileSidebarOpen)}
           sidebarCollapsed={sidebarCollapsed}
           onToggleSidebarCollapse={() => setSidebarCollapsed((prev) => !prev)}
         />
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 w-full">{children}</main>
+        <main className="flex-1 overflow-y-auto overflow-x-clip min-w-0 w-full">{children}</main>
       </div>
     </section>
   );
