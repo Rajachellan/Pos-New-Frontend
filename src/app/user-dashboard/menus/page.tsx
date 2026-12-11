@@ -304,9 +304,10 @@ function MenusContent() {
   const [paymentSuccess, setPaymentSuccess] = useState(false)
   const [cancelItemTarget, setCancelItemTarget] = useState<CartItem | null>(null)
   const [showCancelBillConfirm, setShowCancelBillConfirm] = useState(false)
+  const [cancelBillReason, setCancelBillReason] = useState("")
   const [isCancellingBill, setIsCancellingBill] = useState(false)
 
-  // Post-Bill Anti-Theft Lock: once the bill is printed, items CANNOT be removed/reduced/cancelled
+  // Post-Bill Anti-Theft Lock: once the bill is printed, individual items CANNOT be removed/reduced (full bill cancel requires a logged reason)
   const isBillLocked = Boolean(cart.billPrinted) || cart.status === "COMPLETED"
 
   // Manual Item Form
@@ -816,21 +817,21 @@ function MenusContent() {
     await handleDeleteItem(targetItem)
   }
 
-  // Cancel Entire Bill for the active table (blocked after bill print)
+  // Cancel Entire Bill for the active table (requires a logged reason — allowed even after bill print)
   async function handleCancelEntireBill() {
     if (!activeTableId) return
-    if (isBillLocked) {
-      alert("Bill has already been printed. Cannot cancel bill after printing.")
-      setShowCancelBillConfirm(false)
-      setCancelItemTarget(null)
+    const trimmedReason = cancelBillReason.trim()
+    if (trimmedReason.length < 3) {
+      alert("Please enter a valid cancellation reason (at least 3 characters).")
       return
     }
+
     setIsCancellingBill(true)
     try {
       await api.post('/cancel/order', {
         tableId: activeTableId,
         orderId: cart._id,
-        reason: "Customer requested cancellation from POS Menu",
+        reason: trimmedReason,
       })
 
       // Reset cart to empty state
@@ -848,6 +849,7 @@ function MenusContent() {
 
       setCancelItemTarget(null)
       setShowCancelBillConfirm(false)
+      setCancelBillReason("")
       navigateToTables(`Table ${tableDisplayNum} bill cancelled and table is now available.`)
     } catch (err) {
       console.error("Failed to cancel bill", err)
@@ -1600,18 +1602,37 @@ function MenusContent() {
             </button>
           </div>
 
-          {/* Action Strip OR Bill-Printed Lock Notice */}
+          {/* Action Strip & Bill-Printed Lock Notice */}
           {isBillLocked && cart.items.length > 0 ? (
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-bold">
-              <FiLock size={11} className="text-amber-600 shrink-0" />
-              <span className="truncate">Bill Printed — Removal & Cancel Locked</span>
+            <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-bold">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <FiLock size={11} className="text-amber-600 shrink-0" />
+                <span className="truncate">Bill Printed — Item Removal Locked</span>
+              </div>
+              {cart.status !== "COMPLETED" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCancelBillReason("")
+                    setShowCancelBillConfirm(true)
+                  }}
+                  className="px-2 py-0.5 text-[10px] font-bold uppercase rounded-md bg-red-600 text-white hover:bg-red-700 transition cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap shadow-2xs"
+                  title="Cancel printed bill (reason required)"
+                >
+                  <FiTrash2 size={9} className="shrink-0" />
+                  <span>Cancel Bill</span>
+                </button>
+              )}
             </div>
           ) : (cart.items.length > 0 || table?.availabilityStatus === "OCCUPIED") && (
             <div className="flex items-center gap-1.5 flex-wrap">
               {cart.items.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setShowCancelBillConfirm(true)}
+                  onClick={() => {
+                    setCancelBillReason("")
+                    setShowCancelBillConfirm(true)
+                  }}
                   className="px-2 py-1 text-[10px] font-bold uppercase rounded-lg bg-red-50 text-[#e02424] border border-red-200 hover:bg-red-100 transition cursor-pointer flex items-center gap-1 shadow-2xs whitespace-nowrap"
                   title="Cancel this order / bill completely"
                 >
@@ -1956,10 +1977,10 @@ function MenusContent() {
         )}
       </AnimatePresence>
 
-      {/* CANCEL ENTIRE BILL CONFIRMATION MODAL */}
+      {/* CANCEL ENTIRE BILL CONFIRMATION MODAL (Requires Mandatory Reason) */}
       <AnimatePresence>
         {showCancelBillConfirm && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm font-sans">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -1972,13 +1993,20 @@ function MenusContent() {
                     <FiAlertCircle size={22} />
                   </div>
                   <div>
-                    <h3 className="text-lg font-black text-slate-900 tracking-tight leading-snug">Cancel Entire Bill?</h3>
-                    <p className="text-xs text-slate-400 font-medium">Table {tableDisplayNum}</p>
+                    <h3 className="text-lg font-black text-slate-900 tracking-tight leading-snug">
+                      {isBillLocked ? "Cancel Printed Bill?" : "Cancel Entire Bill?"}
+                    </h3>
+                    <p className="text-xs text-slate-500 font-medium">
+                      Table {tableDisplayNum} • ₹{(cart.totalAmount || 0).toFixed(2)} ({cart.items.length} items)
+                    </p>
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowCancelBillConfirm(false)}
+                  onClick={() => {
+                    setShowCancelBillConfirm(false)
+                    setCancelBillReason("")
+                  }}
                   className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                 >
                   <FiX size={18} />
@@ -1986,24 +2014,85 @@ function MenusContent() {
               </div>
 
               <div className="p-5 sm:p-6 space-y-4">
-                <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                  Are you sure you want to cancel the entire bill for <strong className="text-slate-900">Table {tableDisplayNum}</strong>? All {cart.items.length} items will be removed, the kitchen will be updated, and the table will be freed.
-                </p>
+                {isBillLocked ? (
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium flex items-start gap-2">
+                    <FiLock size={14} className="text-amber-600 shrink-0 mt-0.5" />
+                    <span>
+                      This bill has already been printed. You must enter a <strong>cancellation reason</strong> — this cancellation will be permanently logged in Order History.
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-600 leading-relaxed font-medium">
+                    Cancel the bill for <strong className="text-slate-900">Table {tableDisplayNum}</strong>? The order will be logged as <strong className="text-[#e02424]">CANCELLED</strong> in Order History and the table will be freed.
+                  </p>
+                )}
 
-                <div className="space-y-2 pt-2">
+                {/* Quick Reason Chips */}
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                    Quick Reasons
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      "Wrong bill punched",
+                      "Customer cancelled order",
+                      "Duplicate bill",
+                      "Table shifted / merged",
+                      "Customer walked out",
+                    ].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setCancelBillReason(preset)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                          cancelBillReason === preset
+                            ? "bg-red-50 text-[#e02424] border-red-300"
+                            : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Mandatory Cancellation Reason Input */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-800 block">
+                    Cancellation Reason <span className="text-[#e02424]">*</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={cancelBillReason}
+                    onChange={(e) => setCancelBillReason(e.target.value)}
+                    placeholder="Enter exact reason for cancelling this bill (required)..."
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]/30 focus:border-[#e02424] text-xs font-medium text-slate-800 resize-none"
+                    autoFocus
+                  />
+                  {cancelBillReason.trim().length > 0 && cancelBillReason.trim().length < 3 && (
+                    <p className="text-[11px] text-[#e02424] font-semibold">
+                      Please enter at least 3 characters.
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2 pt-1">
                   <button
                     type="button"
-                    disabled={isCancellingBill}
+                    disabled={isCancellingBill || cancelBillReason.trim().length < 3}
                     onClick={handleCancelEntireBill}
-                    className="w-full py-3 px-4 rounded-xl bg-[#e02424] hover:bg-red-700 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer active:scale-98 shadow-md shadow-red-200 disabled:opacity-50"
+                    className="w-full py-3 px-4 rounded-xl bg-[#e02424] hover:bg-red-700 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer active:scale-98 shadow-md shadow-red-200 disabled:opacity-45 disabled:cursor-not-allowed"
                   >
                     <FiTrash2 size={14} />
-                    <span>{isCancellingBill ? "Cancelling Bill..." : "Yes, Cancel Entire Bill"}</span>
+                    <span>{isCancellingBill ? "Cancelling Bill..." : "Confirm Cancel Bill"}</span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setShowCancelBillConfirm(false)}
+                    onClick={() => {
+                      setShowCancelBillConfirm(false)
+                      setCancelBillReason("")
+                    }}
                     className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs uppercase tracking-wider transition cursor-pointer text-center"
                   >
                     No, Keep Order

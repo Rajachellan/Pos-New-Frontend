@@ -22,14 +22,8 @@ export default function DashboardLayoutWrapper({
     pathname?.endsWith("/customer-tv");
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
-  // Auto-collapse sidebar on POS Menu screen so small POS screens get maximum space for items & cart
+  // Only collapses when the user manually clicks the sidebar toggle
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
-
-  useEffect(() => {
-    if (pathname?.startsWith("/user-dashboard/menus")) {
-      setSidebarCollapsed(true);
-    }
-  }, [pathname]);
 
   useEffect(() => {
     if (!loading) {

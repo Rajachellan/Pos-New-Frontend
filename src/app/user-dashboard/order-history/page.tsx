@@ -17,10 +17,7 @@ import {
   FiRefreshCw,
   FiCalendar,
   FiShoppingBag,
-  FiFilter,
   FiArrowRight,
-  FiTrendingUp,
-  FiTag,
   FiLayers,
   FiChevronDown,
   FiChevronUp,
@@ -28,7 +25,7 @@ import {
   FiChevronRight,
   FiLock,
 } from "react-icons/fi";
-import { MdTableRestaurant, MdDateRange } from "react-icons/md";
+import { MdTableRestaurant } from "react-icons/md";
 import { useAuth } from "@/src/app/context/AuthContext";
 import { getActiveBranchReceiptInfo, generateThermalReceiptHtml } from "../../utils/receiptBranding";
 import { getCached, setCached, getSelectedBranchKey } from "../../services/posCache";
@@ -77,6 +74,22 @@ function normalizeFoodText(str: string): string {
     .replace(/biriyani/g, "biryani")
     .replace(/briyani/g, "biryani")
     .replace(/\s+/g, " ");
+}
+
+function formatINR(value: number | null | undefined, decimals = 2): string {
+  const num = Number(value || 0);
+  return `₹${num.toLocaleString("en-IN", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })}`;
+}
+
+function formatTableLabel(order: { orderType?: string; tableId?: TableInfo }): string {
+  if (order.orderType === "TAKEAWAY") return "Takeaway";
+  const raw = order.tableId?.tableNumber;
+  if (raw === undefined || raw === null || String(raw).trim() === "") return "Walk-in";
+  const cleaned = String(raw).trim().replace(/^#/, "").replace(/^T[\s-]*/i, "T");
+  return /^T\d/i.test(cleaned) ? `Table ${cleaned.toUpperCase()}` : `Table ${cleaned}`;
 }
 
 interface Summary {
@@ -204,11 +217,8 @@ function OrderHistoryContent() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
 
-  const initialBranchKey = getSelectedBranchKey();
-  const initialCachedHistory = getCached<{ orders: Order[]; summary: Summary }>(`orders:history:${initialBranchKey}`);
-
-  const [orders, setOrders] = useState<Order[]>(() => initialCachedHistory?.orders || []);
-  const [summary, setSummary] = useState<Summary>(() => initialCachedHistory?.summary || {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [summary, setSummary] = useState<Summary>({
     totalOrders: 0,
     totalRevenue: 0,
     activeCount: 0,
@@ -217,18 +227,16 @@ function OrderHistoryContent() {
     yesterdayRevenue: 0,
     thisMonthRevenue: 0,
   });
-  const [loading, setLoading] = useState(() => !initialCachedHistory);
+  const [loading, setLoading] = useState<boolean>(true);
   const [selectedStatus, setSelectedStatus] = useState<string>(tabParam ? tabParam.toUpperCase() : "ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
   // Item & Category Sales Filter States
-  const [menuCatalog, setMenuCatalog] = useState<MenuLookupItem[]>(() => getCached<MenuLookupItem[]>("menus") || []);
+  const [menuCatalog, setMenuCatalog] = useState<MenuLookupItem[]>([]);
   const [selectedItemCategory, setSelectedItemCategory] = useState<string>("ALL");
   const [selectedItemName, setSelectedItemName] = useState<string>("ALL");
-  const [itemFilterQuery, setItemFilterQuery] = useState<string>("");
-  const deferredItemFilterQuery = useDeferredValue(itemFilterQuery);
   const [showItemBreakdownTable, setShowItemBreakdownTable] = useState<boolean>(false);
   const [itemSortBy, setItemSortBy] = useState<"qty" | "revenue">("qty");
 
@@ -375,16 +383,21 @@ function OrderHistoryContent() {
 
   const handleConfirmCancel = async () => {
     if (!cancellingOrder) return;
+    const trimmedReason = cancelReason.trim();
+    if (trimmedReason.length < 3) {
+      alert("Please enter a valid cancellation reason (at least 3 characters).");
+      return;
+    }
     try {
       setIsCancelling(true);
       await api.post("/cancel/order", {
         orderId: cancellingOrder._id,
         tableId: cancellingOrder.tableId?._id,
-        reason: cancelReason || "Cancelled from Order History",
+        reason: trimmedReason,
       });
 
       setCancellingOrder(null);
-      setCancelReason("Cancelled from Order History");
+      setCancelReason("");
       if (selectedOrder && selectedOrder._id === cancellingOrder._id) {
         setSelectedOrder(null);
       }
@@ -398,9 +411,19 @@ function OrderHistoryContent() {
   };
 
   useEffect(() => {
-    fetchOrders();
-    // Ensure menu catalog is loaded so we can map sold items to categories (e.g. BIRIYANI, MEALS, etc.)
-    if (menuCatalog.length === 0) {
+    // Hydrate cached history & menu catalog client-side to prevent SSR hydration mismatch
+    const branchKey = getSelectedBranchKey();
+    const cachedHistory = getCached<{ orders: Order[]; summary: Summary }>(`orders:history:${branchKey}`);
+    if (cachedHistory) {
+      setOrders(cachedHistory.orders || []);
+      if (cachedHistory.summary) setSummary(cachedHistory.summary);
+      setLoading(false);
+    }
+
+    const cachedMenus = getCached<MenuLookupItem[]>("menus");
+    if (cachedMenus && cachedMenus.length > 0) {
+      setMenuCatalog(cachedMenus);
+    } else {
       api
         .get("/get/menus")
         .then((res) => {
@@ -411,6 +434,8 @@ function OrderHistoryContent() {
         })
         .catch(() => {});
     }
+
+    fetchOrders();
 
     const handleBranchChange = () => {
       fetchOrders();
@@ -424,7 +449,7 @@ function OrderHistoryContent() {
   // Reset pagination whenever filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedStatus, deferredSearchQuery, selectedItemCategory, selectedItemName, deferredItemFilterQuery, pageSize]);
+  }, [selectedStatus, deferredSearchQuery, selectedItemCategory, selectedItemName, pageSize]);
 
   // Fast O(1) dish name -> category lookup from menu catalog
   const dishCategoryMap = useMemo(() => {
@@ -550,9 +575,9 @@ function OrderHistoryContent() {
     return { itemBreakdown: itemsArr, soldCategories: catsArr };
   }, [statusFilteredOrders, selectedStatus, dishCategoryMap, itemSortBy]);
 
-  // Filtered items inside breakdown (respects selectedItemCategory + itemFilterQuery)
+  // Filtered items inside breakdown (respects selectedItemCategory, selectedItemName & searchQuery)
   const matchingItemBreakdown = useMemo(() => {
-    const qNorm = normalizeFoodText(deferredItemFilterQuery);
+    const qNorm = normalizeFoodText(deferredSearchQuery);
     return itemBreakdown.filter((it) => {
       if (selectedItemCategory !== "ALL" && it.category !== selectedItemCategory) return false;
       if (selectedItemName !== "ALL" && it.name.toLowerCase() !== selectedItemName.toLowerCase()) return false;
@@ -561,11 +586,11 @@ function OrderHistoryContent() {
       }
       return true;
     });
-  }, [itemBreakdown, selectedItemCategory, selectedItemName, deferredItemFilterQuery]);
+  }, [itemBreakdown, selectedItemCategory, selectedItemName, deferredSearchQuery]);
 
-  // Helper to check if a single OrderItem matches the active item/category filter
+  // Helper to check if a single OrderItem matches the active item/category/search filter
   const isItemMatchingActiveFilter = (itemName: string): boolean => {
-    const qNorm = normalizeFoodText(deferredItemFilterQuery);
+    const qNorm = normalizeFoodText(deferredSearchQuery);
     if (selectedItemCategory !== "ALL" && resolveItemCategory(itemName) !== selectedItemCategory) {
       return false;
     }
@@ -582,10 +607,12 @@ function OrderHistoryContent() {
     return true;
   };
 
-  const hasActiveItemFilter =
-    selectedItemCategory !== "ALL" ||
-    selectedItemName !== "ALL" ||
-    deferredItemFilterQuery.trim() !== "";
+  const hasExplicitItemFilter = selectedItemCategory !== "ALL" || selectedItemName !== "ALL";
+  const searchMatchesItem =
+    deferredSearchQuery.trim().length >= 2 &&
+    !deferredSearchQuery.trim().startsWith("#") &&
+    matchingItemBreakdown.length > 0;
+  const hasActiveItemFilter = hasExplicitItemFilter || searchMatchesItem;
 
   // Summary metrics for active item/category filter
   const activeItemFilterSummary = useMemo(() => {
@@ -608,9 +635,17 @@ function OrderHistoryContent() {
     const qNorm = normalizeFoodText(deferredSearchQuery);
 
     return statusFilteredOrders.filter((order) => {
-      // Item / Category filter
-      if (hasActiveItemFilter) {
-        const hasMatchingItem = (order.items || []).some((it) => isItemMatchingActiveFilter(it.name));
+      // Explicit Category / Dish dropdown filter
+      if (hasExplicitItemFilter) {
+        const hasMatchingItem = (order.items || []).some((it) => {
+          if (selectedItemCategory !== "ALL" && resolveItemCategory(it.name) !== selectedItemCategory) {
+            return false;
+          }
+          if (selectedItemName !== "ALL" && it.name.trim().toLowerCase() !== selectedItemName.toLowerCase()) {
+            return false;
+          }
+          return true;
+        });
         if (!hasMatchingItem) return false;
       }
 
@@ -625,17 +660,17 @@ function OrderHistoryContent() {
         (order.items || []).some(
           (item) =>
             item.name.toLowerCase().includes(q) ||
-            normalizeFoodText(item.name).includes(qNorm)
+            normalizeFoodText(item.name).includes(qNorm) ||
+            normalizeFoodText(resolveItemCategory(item.name)).includes(qNorm)
         )
       );
     });
   }, [
     statusFilteredOrders,
     deferredSearchQuery,
-    hasActiveItemFilter,
+    hasExplicitItemFilter,
     selectedItemCategory,
     selectedItemName,
-    deferredItemFilterQuery,
     dishCategoryMap,
   ]);
 
@@ -649,46 +684,52 @@ function OrderHistoryContent() {
   const clearItemFilters = () => {
     setSelectedItemCategory("ALL");
     setSelectedItemName("ALL");
-    setItemFilterQuery("");
+    setSearchQuery("");
   };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "COMPLETED":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
-            <FiCheckCircle className="text-xs" /> Completed
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            Completed
           </span>
         );
       case "PENDING":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-300">
-            <FiClock className="text-xs" /> Unsettled / Pending
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+            Unsettled
           </span>
         );
       case "PREPARING":
       case "ORDERED":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 border border-blue-200">
-            <FiClock className="text-xs animate-spin" style={{ animationDuration: "3s" }} /> In Kitchen
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/80 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+            In Kitchen
           </span>
         );
       case "READY":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800 border border-purple-200">
-            <FiCheckCircle className="text-xs" /> Served / Ready
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-violet-50 text-violet-700 border border-violet-200/80 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
+            Ready
           </span>
         );
       case "CANCELLED":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800 border border-red-200">
-            <FiAlertCircle className="text-xs" /> Cancelled
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+            Cancelled
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">
-            <FiClock className="text-xs" /> {status}
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+            {status}
           </span>
         );
     }
@@ -739,100 +780,230 @@ function OrderHistoryContent() {
   };
 
   return (
-    <div className="p-6 bg-gray-50 min-h-screen">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <FaHistory className="text-[#e02424]" /> Order History & Transactions
-          </h1>
-          <p className="text-sm text-gray-500 mt-0.5">
-            View detailed receipts, past orders, and sales performance across tables.
-          </p>
+    <div className="p-4 sm:p-6 bg-slate-50/80 min-h-screen font-sans text-slate-800 space-y-4">
+      {/* Compact Header + Inline Quick Revenue Pills */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-red-50 border border-red-100 text-[#e02424] flex items-center justify-center shrink-0">
+            <FaHistory className="text-base" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+                Order History
+              </h1>
+              {activeDateRange.startDate && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                  {activeDateRange.label}
+                  <button
+                    type="button"
+                    onClick={handleClearDateFilter}
+                    className="ml-0.5 hover:text-red-600 cursor-pointer"
+                    title="Reset date filter"
+                  >
+                    <FiX size={12} />
+                  </button>
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 truncate">
+              Track bills, unsettled tables, receipts, and item-wise sales
+            </p>
+          </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          {canViewFinances() && (
+            <div className="flex flex-wrap items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200/80 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => applyPreset("TODAY")}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                  datePreset === "TODAY"
+                    ? "bg-emerald-600 text-white shadow-2xs"
+                    : "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
+                }`}
+                title="Filter to Today's orders"
+              >
+                <span className={datePreset === "TODAY" ? "text-emerald-100" : "text-slate-400"}>Today</span>
+                <span className="font-bold tabular-nums">{formatINR(summary.todayRevenue)}</span>
+              </button>
+
+              <span className="h-4 w-px bg-slate-200" />
+
+              <button
+                type="button"
+                onClick={() => applyPreset("YESTERDAY")}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                  datePreset === "YESTERDAY"
+                    ? "bg-blue-600 text-white shadow-2xs"
+                    : "text-slate-600 hover:bg-blue-50 hover:text-blue-700"
+                }`}
+                title="Filter to Yesterday's orders"
+              >
+                <span className={datePreset === "YESTERDAY" ? "text-blue-100" : "text-slate-400"}>Yesterday</span>
+                <span className="font-bold tabular-nums">{formatINR(summary.yesterdayRevenue)}</span>
+              </button>
+
+              <span className="h-4 w-px bg-slate-200" />
+
+              <button
+                type="button"
+                onClick={() => applyPreset("THIS_MONTH")}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                  datePreset === "THIS_MONTH"
+                    ? "bg-violet-600 text-white shadow-2xs"
+                    : "text-slate-600 hover:bg-violet-50 hover:text-violet-700"
+                }`}
+                title="Filter to This Month's orders"
+              >
+                <span className={datePreset === "THIS_MONTH" ? "text-violet-100" : "text-slate-400"}>This Month</span>
+                <span className="font-bold tabular-nums">{formatINR(summary.thisMonthRevenue)}</span>
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => fetchOrders()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:border-slate-300 transition shadow-2xs cursor-pointer whitespace-nowrap"
+          >
+            <FiRefreshCw className={`text-xs ${loading ? "animate-spin text-[#e02424]" : "text-slate-500"}`} />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {/* Crisp 4-Card KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {canViewFinances() && summary.totalRevenue !== null ? (
+          <div className="bg-white px-4 py-3.5 rounded-xl border border-slate-200/80 shadow-2xs flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider truncate">
+                Sales Revenue
+              </p>
+              <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5 tabular-nums truncate">
+                {formatINR(summary.totalRevenue)}
+              </h3>
+              <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">{activeDateRange.label}</p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-red-50 text-[#e02424] flex items-center justify-center text-lg shrink-0">
+              <FiDollarSign />
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setSelectedStatus("COMPLETED")}
+            className="bg-white px-4 py-3.5 rounded-xl border border-slate-200/80 shadow-2xs flex items-center justify-between gap-2 text-left hover:border-emerald-300 transition cursor-pointer"
+          >
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider truncate">
+                Completed
+              </p>
+              <h3 className="text-lg sm:text-xl font-extrabold text-emerald-600 mt-0.5 tabular-nums">
+                {statusCounts.COMPLETED.toLocaleString("en-IN")}
+              </h3>
+              <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">{activeDateRange.label}</p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
+              <FiCheckCircle />
+            </div>
+          </button>
+        )}
+
         <button
-          onClick={() => fetchOrders()}
-          className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-100 transition shadow-xs w-fit"
+          type="button"
+          onClick={() => setSelectedStatus("ALL")}
+          className={`bg-white px-4 py-3.5 rounded-xl border shadow-2xs flex items-center justify-between gap-2 text-left transition cursor-pointer ${
+            selectedStatus === "ALL" ? "border-blue-300 ring-1 ring-blue-100" : "border-slate-200/80 hover:border-slate-300"
+          }`}
         >
-          <FiRefreshCw className={loading ? "animate-spin" : ""} /> Refresh Feed
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider truncate">
+              Total Orders
+            </p>
+            <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5 tabular-nums">
+              {(summary.totalOrders || 0).toLocaleString("en-IN")}
+            </h3>
+            <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">
+              {statusCounts.COMPLETED} settled
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg shrink-0">
+            <FiShoppingBag />
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedStatus("ACTIVE")}
+          className={`bg-white px-4 py-3.5 rounded-xl border shadow-2xs flex items-center justify-between gap-2 text-left transition cursor-pointer ${
+            selectedStatus === "ACTIVE"
+              ? "border-amber-400 ring-1 ring-amber-200"
+              : summary.activeCount > 0
+              ? "border-amber-200 hover:border-amber-300"
+              : "border-slate-200/80 hover:border-slate-300"
+          }`}
+        >
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider truncate">
+              Unsettled / Active
+            </p>
+            <h3 className="text-lg sm:text-xl font-extrabold text-amber-600 mt-0.5 tabular-nums">
+              {(summary.activeCount || 0).toLocaleString("en-IN")}
+            </h3>
+            <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">
+              {summary.activeCount > 0 ? "Pending settlement" : "All bills settled"}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg shrink-0">
+            <FiClock />
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedStatus("CANCELLED")}
+          className={`bg-white px-4 py-3.5 rounded-xl border shadow-2xs flex items-center justify-between gap-2 text-left transition cursor-pointer ${
+            selectedStatus === "CANCELLED"
+              ? "border-rose-300 ring-1 ring-rose-100"
+              : "border-slate-200/80 hover:border-slate-300"
+          }`}
+        >
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider truncate">
+              Cancelled
+            </p>
+            <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5 tabular-nums">
+              {(summary.cancelledCount || 0).toLocaleString("en-IN")}
+            </h3>
+            <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">Voided orders</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg shrink-0">
+            <FiAlertCircle />
+          </div>
         </button>
       </div>
 
-      {/* Quick Period Revenue Highlights (Today, Yesterday, This Month) */}
-      {canViewFinances() && (
-        <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-xs mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-bold text-gray-700">
-            <FiTrendingUp className="text-[#e02424] text-base" />
-            <span>Quick Revenue Glance:</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Today Pill */}
-            <button
-              onClick={() => applyPreset("TODAY")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition border ${
-                datePreset === "TODAY"
-                  ? "bg-emerald-500 text-white border-emerald-600 shadow-xs"
-                  : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
-              }`}
-              title="Click to view Today's orders"
-            >
-              <span>Today:</span>
-              <span className="font-extrabold">₹{(summary.todayRevenue || 0).toFixed(2)}</span>
-            </button>
-
-            {/* Yesterday Pill */}
-            <button
-              onClick={() => applyPreset("YESTERDAY")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition border ${
-                datePreset === "YESTERDAY"
-                  ? "bg-blue-600 text-white border-blue-700 shadow-xs"
-                  : "bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100"
-              }`}
-              title="Click to view Yesterday's orders"
-            >
-              <span>Yesterday:</span>
-              <span className="font-extrabold">₹{(summary.yesterdayRevenue || 0).toFixed(2)}</span>
-            </button>
-
-            {/* This Month Pill */}
-            <button
-              onClick={() => applyPreset("THIS_MONTH")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition border ${
-                datePreset === "THIS_MONTH"
-                  ? "bg-purple-600 text-white border-purple-700 shadow-xs"
-                  : "bg-purple-50 text-purple-800 border-purple-200 hover:bg-purple-100"
-              }`}
-              title="Click to view This Month's orders"
-            >
-              <span>This Month:</span>
-              <span className="font-extrabold">₹{(summary.thisMonthRevenue || 0).toFixed(2)}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Date Filter & Range Selector Bar */}
-      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs mb-6 space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Preset Buttons */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider mr-1 flex items-center gap-1">
-              <FiCalendar className="text-[#e02424]" /> Date:
-            </span>
-
+      {/* Unified Orders & Filter Container */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        {/* Toolbar Row 1: Date Presets & Status Tabs */}
+        <div className="px-4 py-3 border-b border-slate-100 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          {/* Segmented Date Presets */}
+          <div className="flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl overflow-x-auto scrollbar-none w-fit max-w-full">
             {[
               { key: "ALL", label: "All Time" },
               { key: "TODAY", label: "Today" },
               { key: "YESTERDAY", label: "Yesterday" },
               { key: "THIS_MONTH", label: "This Month" },
-              { key: "SPECIFIC_DATE", label: "Particular Date" },
-              { key: "SPECIFIC_MONTH", label: "Particular Month" },
-              { key: "CUSTOM_RANGE", label: "Date Range (From - To)" },
+              { key: "SPECIFIC_DATE", label: "Date" },
+              { key: "SPECIFIC_MONTH", label: "Month" },
+              { key: "CUSTOM_RANGE", label: "Range" },
             ].map((p) => (
               <button
                 key={p.key}
+                type="button"
                 onClick={() => {
                   if (p.key === "SPECIFIC_DATE" || p.key === "SPECIFIC_MONTH" || p.key === "CUSTOM_RANGE") {
                     setDatePreset(p.key as DatePreset);
@@ -840,10 +1011,10 @@ function OrderHistoryContent() {
                     applyPreset(p.key as DatePreset);
                   }
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
                   datePreset === p.key
-                    ? "bg-[#e02424] text-white shadow-xs"
-                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                    ? "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 {p.label}
@@ -851,424 +1022,299 @@ function OrderHistoryContent() {
             ))}
           </div>
 
-          {/* Active Range Indicator & Clear Button */}
-          {activeDateRange.startDate && (
-            <div className="flex items-center gap-2 self-start lg:self-center">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                <FiFilter className="text-amber-600" />
-                Active: {activeDateRange.label}
-              </span>
-              <button
-                onClick={handleClearDateFilter}
-                className="text-xs text-gray-500 hover:text-[#e02424] font-semibold underline transition cursor-pointer"
-              >
-                Reset to All Time
-              </button>
-            </div>
-          )}
+          {/* Status Tabs */}
+          <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
+            {[
+              { key: "ALL", label: "All", count: statusCounts.ALL },
+              { key: "COMPLETED", label: "Completed", count: statusCounts.COMPLETED },
+              { key: "ACTIVE", label: "Unsettled", count: statusCounts.ACTIVE },
+              { key: "CANCELLED", label: "Cancelled", count: statusCounts.CANCELLED },
+            ].map((tab) => {
+              const isActive = selectedStatus === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setSelectedStatus(tab.key)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                    isActive
+                      ? "bg-[#e02424] text-white shadow-2xs"
+                      : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums leading-none ${
+                      isActive
+                        ? "bg-white/25 text-white"
+                        : "bg-white text-slate-700 border border-slate-200/70"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Dynamic Inputs when Particular Date is selected */}
-        {datePreset === "SPECIFIC_DATE" && (
-          <div className="pt-2 border-t border-gray-100 flex flex-wrap items-center gap-3">
-            <span className="text-xs font-semibold text-gray-700">Select Date:</span>
-            <input
-              type="date"
-              value={specificDate}
-              onChange={(e) => handleApplySpecificDate(e.target.value)}
-              className="px-3 py-1.5 bg-gray-50 border border-gray-300 rounded-lg text-xs font-medium text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]"
-            />
-            <button
-              onClick={() => handleApplySpecificDate(specificDate)}
-              className="px-3 py-1.5 bg-[#e02424] text-white rounded-lg text-xs font-bold hover:bg-[#c81e1e] transition shadow-2xs"
-            >
-              Apply Date
-            </button>
-          </div>
-        )}
+        {/* Dynamic Date Picker Sub-bar (only when Date / Month / Range picked) */}
+        {(datePreset === "SPECIFIC_DATE" || datePreset === "SPECIFIC_MONTH" || datePreset === "CUSTOM_RANGE") && (
+          <div className="px-4 py-2.5 bg-slate-50/90 border-b border-slate-100 flex flex-wrap items-center gap-2.5">
+            <FiCalendar className="text-[#e02424] text-sm shrink-0" />
+            {datePreset === "SPECIFIC_DATE" && (
+              <>
+                <span className="text-xs font-semibold text-slate-600">Select Date:</span>
+                <input
+                  type="date"
+                  value={specificDate}
+                  onChange={(e) => handleApplySpecificDate(e.target.value)}
+                  className="px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#e02424]"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleApplySpecificDate(specificDate)}
+                  className="px-3 py-1 bg-[#e02424] text-white rounded-lg text-xs font-semibold hover:bg-[#c81e1e] transition cursor-pointer"
+                >
+                  Apply
+                </button>
+              </>
+            )}
 
-        {/* Dynamic Inputs when Particular Month is selected */}
-        {datePreset === "SPECIFIC_MONTH" && (
-          <div className="pt-2 border-t border-gray-100 flex flex-wrap items-center gap-3">
-            <span className="text-xs font-semibold text-gray-700">Select Month:</span>
-            <input
-              type="month"
-              value={specificMonth}
-              onChange={(e) => handleApplySpecificMonth(e.target.value)}
-              className="px-3 py-1.5 bg-gray-50 border border-gray-300 rounded-lg text-xs font-medium text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]"
-            />
-            <button
-              onClick={() => handleApplySpecificMonth(specificMonth)}
-              className="px-3 py-1.5 bg-[#e02424] text-white rounded-lg text-xs font-bold hover:bg-[#c81e1e] transition shadow-2xs"
-            >
-              Apply Month
-            </button>
-          </div>
-        )}
+            {datePreset === "SPECIFIC_MONTH" && (
+              <>
+                <span className="text-xs font-semibold text-slate-600">Select Month:</span>
+                <input
+                  type="month"
+                  value={specificMonth}
+                  onChange={(e) => handleApplySpecificMonth(e.target.value)}
+                  className="px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#e02424]"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleApplySpecificMonth(specificMonth)}
+                  className="px-3 py-1 bg-[#e02424] text-white rounded-lg text-xs font-semibold hover:bg-[#c81e1e] transition cursor-pointer"
+                >
+                  Apply
+                </button>
+              </>
+            )}
 
-        {/* Dynamic Inputs when Date Range (From - To) is selected */}
-        {datePreset === "CUSTOM_RANGE" && (
-          <div className="pt-2 border-t border-gray-100 flex flex-wrap items-center gap-3">
-            <span className="text-xs font-semibold text-gray-700">From Date:</span>
-            <input
-              type="date"
-              value={customFrom}
-              onChange={(e) => setCustomFrom(e.target.value)}
-              className="px-3 py-1.5 bg-gray-50 border border-gray-300 rounded-lg text-xs font-medium text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]"
-            />
-            <span className="text-xs font-semibold text-gray-700 flex items-center gap-1">
-              <FiArrowRight className="text-gray-400" /> To Date:
-            </span>
-            <input
-              type="date"
-              value={customTo}
-              onChange={(e) => setCustomTo(e.target.value)}
-              className="px-3 py-1.5 bg-gray-50 border border-gray-300 rounded-lg text-xs font-medium text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]"
-            />
+            {datePreset === "CUSTOM_RANGE" && (
+              <>
+                <span className="text-xs font-semibold text-slate-600">From:</span>
+                <input
+                  type="date"
+                  value={customFrom}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                  className="px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#e02424]"
+                />
+                <FiArrowRight className="text-slate-400 text-xs" />
+                <span className="text-xs font-semibold text-slate-600">To:</span>
+                <input
+                  type="date"
+                  value={customTo}
+                  onChange={(e) => setCustomTo(e.target.value)}
+                  className="px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#e02424]"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyCustomRange}
+                  className="px-3 py-1 bg-[#e02424] text-white rounded-lg text-xs font-semibold hover:bg-[#c81e1e] transition cursor-pointer"
+                >
+                  Apply Range
+                </button>
+              </>
+            )}
+
             <button
-              onClick={handleApplyCustomRange}
-              className="px-4 py-1.5 bg-[#e02424] text-white rounded-lg text-xs font-bold hover:bg-[#c81e1e] transition shadow-2xs"
-            >
-              Filter Range
-            </button>
-            <button
+              type="button"
               onClick={handleClearDateFilter}
-              className="px-3 py-1.5 bg-gray-100 text-gray-600 rounded-lg text-xs font-semibold hover:bg-gray-200 transition"
+              className="ml-auto text-xs font-semibold text-slate-500 hover:text-[#e02424] cursor-pointer"
             >
-              Clear
+              Reset
             </button>
           </div>
         )}
-      </div>
 
-      {/* Analytics Metric Cards for Selected Date Filter */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        {canViewFinances() && summary.totalRevenue !== null ? (
-          <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Sales Revenue
-                {activeDateRange.label && (
-                  <span className="ml-1 text-[10px] text-[#e02424] font-bold lowercase">
-                    ({activeDateRange.label})
-                  </span>
-                )}
-              </p>
-              <h3 className="text-2xl font-extrabold text-gray-900 mt-1">₹{(summary.totalRevenue || 0).toFixed(2)}</h3>
-            </div>
-            <div className="w-11 h-11 rounded-xl bg-[#fdf2f2] text-[#e02424] flex items-center justify-center text-xl font-bold">
-              <FiDollarSign />
-            </div>
-          </div>
-        ) : (
-          <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Completed Orders
-                {activeDateRange.label && (
-                  <span className="ml-1 text-[10px] text-emerald-600 font-bold lowercase">
-                    ({activeDateRange.label})
-                  </span>
-                )}
-              </p>
-              <h3 className="text-2xl font-extrabold text-emerald-600 mt-1">
-                {orders.filter((o) => o.status === "COMPLETED").length}
-              </h3>
-            </div>
-            <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl font-bold">
-              <FiCheckCircle />
-            </div>
-          </div>
-        )}
-
-        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Total Orders
-              {activeDateRange.label && (
-                <span className="ml-1 text-[10px] text-blue-600 font-bold lowercase">
-                  ({activeDateRange.label})
-                </span>
-              )}
-            </p>
-            <h3 className="text-2xl font-extrabold text-gray-900 mt-1">{summary.totalOrders}</h3>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl font-bold">
-            <FiShoppingBag />
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Active / In Kitchen</p>
-            <h3 className="text-2xl font-extrabold text-gray-900 mt-1">{summary.activeCount}</h3>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl font-bold">
-            <FiClock />
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Cancelled Orders</p>
-            <h3 className="text-2xl font-extrabold text-gray-900 mt-1">{summary.cancelledCount}</h3>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center text-xl font-bold">
-            <FiAlertCircle />
-          </div>
-        </div>
-      </div>
-
-      {/* ITEM-WISE & CATEGORY-WISE SALES FILTER PANEL */}
-      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs mb-5 space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="p-1.5 rounded-lg bg-red-50 text-[#e02424] shrink-0">
-              <FiTag size={15} />
-            </span>
-            <div>
-              <h3 className="text-xs sm:text-sm font-black text-gray-900 tracking-tight">
-                Filter by Item / Category Sold
-              </h3>
-              <p className="text-[11px] text-gray-500">
-                Check how many Biriyani, Meals, Starters or any specific dish were sold
-              </p>
-            </div>
+        {/* Toolbar Row 2: Unified Search + Category Filter + Dish Filter + Item Sales Report */}
+        <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/40 flex flex-col lg:flex-row lg:items-center gap-2.5">
+          {/* Unified Search Input */}
+          <div className="relative flex-1 min-w-[220px]">
+            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm" />
+            <input
+              type="text"
+              placeholder="Search order #, table, or dish (e.g. Biriyani, Meals)..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#e02424]/25 focus:border-[#e02424] transition"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <FiX size={14} />
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Quick Item Keyword Filter (e.g. Biriyani / Chicken / Coffee) */}
-            <div className="relative flex-1 sm:flex-none sm:w-52">
-              <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
-              <input
-                type="text"
-                value={itemFilterQuery}
-                onChange={(e) => setItemFilterQuery(e.target.value)}
-                placeholder="Filter item (e.g. Biriyani)..."
-                className="w-full pl-8 pr-7 py-1.5 bg-gray-50 border border-gray-300 rounded-lg text-xs font-medium text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]"
-              />
-              {itemFilterQuery && (
-                <button
-                  type="button"
-                  onClick={() => setItemFilterQuery("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer"
-                >
-                  <FiX size={13} />
-                </button>
-              )}
-            </div>
+            {/* Category Dropdown */}
+            <select
+              value={selectedItemCategory}
+              onChange={(e) => {
+                setSelectedItemCategory(e.target.value);
+                setSelectedItemName("ALL");
+              }}
+              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#e02424]/25 focus:border-[#e02424] max-w-[190px] cursor-pointer"
+              aria-label="Filter by category"
+            >
+              <option value="ALL">All Categories ({soldCategories.length})</option>
+              {soldCategories.map((c) => (
+                <option key={c.category} value={c.category}>
+                  {c.category} ({c.qtySold} sold)
+                </option>
+              ))}
+            </select>
 
             {/* Exact Dish Dropdown */}
             <select
               value={selectedItemName}
               onChange={(e) => setSelectedItemName(e.target.value)}
-              className="px-2.5 py-1.5 bg-gray-50 border border-gray-300 rounded-lg text-xs font-semibold text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424] max-w-[200px] cursor-pointer"
+              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#e02424]/25 focus:border-[#e02424] max-w-[210px] cursor-pointer"
+              aria-label="Filter by dish"
             >
               <option value="ALL">All Dishes ({itemBreakdown.length})</option>
               {itemBreakdown
                 .filter((it) => selectedItemCategory === "ALL" || it.category === selectedItemCategory)
                 .map((it) => (
                   <option key={it.name} value={it.name}>
-                    {it.name} ({it.qtySold} sold)
+                    {it.name} (×{it.qtySold})
                   </option>
                 ))}
             </select>
 
-            {/* Toggle Full Item Breakdown Table */}
+            {/* Toggle Full Item Sales Breakdown */}
             <button
               type="button"
               onClick={() => setShowItemBreakdownTable((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
                 showItemBreakdownTable
-                  ? "bg-slate-900 text-white border-slate-900"
-                  : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                  ? "bg-slate-900 text-white border-slate-900 shadow-2xs"
+                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
               }`}
             >
               <FiLayers size={13} />
-              <span>Item Sales Report ({matchingItemBreakdown.length})</span>
+              <span>Item Sales ({matchingItemBreakdown.length})</span>
               {showItemBreakdownTable ? <FiChevronUp size={13} /> : <FiChevronDown size={13} />}
             </button>
 
-            {hasActiveItemFilter && (
+            {(hasExplicitItemFilter || searchQuery.trim() !== "") && (
               <button
                 type="button"
                 onClick={clearItemFilters}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 text-[#e02424] border border-red-200 hover:bg-red-100 text-xs font-bold transition cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-red-50 text-[#e02424] border border-red-200 hover:bg-red-100 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
               >
-                <FiX size={12} /> Clear Item Filter
+                <FiX size={13} /> Clear
               </button>
             )}
           </div>
         </div>
 
-        {/* Category Filter Pills (Dynamically shows sold categories like BIRIYANI, MEALS, STARTERS) */}
-        {soldCategories.length > 0 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedItemCategory("ALL");
-                setSelectedItemName("ALL");
-              }}
-              className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition cursor-pointer shrink-0 ${
-                selectedItemCategory === "ALL"
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-              }`}
-            >
-              All Categories
-            </button>
-            {soldCategories.map((c) => {
-              const isSelected = selectedItemCategory === c.category;
-              return (
-                <button
-                  key={c.category}
-                  type="button"
-                  onClick={() => {
-                    setSelectedItemCategory(isSelected ? "ALL" : c.category);
-                    setSelectedItemName("ALL");
-                  }}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
-                    isSelected
-                      ? "bg-[#e02424] text-white shadow-xs"
-                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                  }`}
-                >
-                  <span>{c.category}</span>
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                      isSelected ? "bg-white/25 text-white" : "bg-white text-gray-700 border border-gray-200"
-                    }`}
-                  >
-                    {c.qtySold}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Active Item Filter Live Sales Banner */}
+        {/* Sleek Active Item / Category Sales Summary Strip (only visible when filtering an item or category) */}
         {hasActiveItemFilter && (
-          <div className="rounded-xl bg-gradient-to-r from-red-50 via-amber-50/70 to-emerald-50 border border-red-200/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="px-4 py-2.5 bg-red-50/60 border-b border-red-100 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="px-2.5 py-1 rounded-lg bg-[#e02424] text-white text-xs font-black uppercase tracking-wider">
+              <span className="px-2 py-0.5 rounded-md bg-[#e02424] text-white text-[11px] font-bold">
                 {selectedItemName !== "ALL"
                   ? selectedItemName
-                  : itemFilterQuery.trim()
-                  ? `Search: "${itemFilterQuery.trim()}"`
-                  : selectedItemCategory}
+                  : selectedItemCategory !== "ALL"
+                  ? selectedItemCategory
+                  : `"${searchQuery.trim()}"`}
               </span>
-              <span className="text-xs font-bold text-gray-700">
-                <strong className="text-base font-black text-gray-900">{activeItemFilterSummary.totalQty}</strong>{" "}
-                {activeItemFilterSummary.totalQty === 1 ? "Unit" : "Units"} Sold
+              <span className="text-slate-700 font-medium">
+                <strong className="font-extrabold text-slate-900 tabular-nums">
+                  {activeItemFilterSummary.totalQty.toLocaleString("en-IN")}
+                </strong>{" "}
+                {activeItemFilterSummary.totalQty === 1 ? "unit" : "units"} sold
               </span>
-              <span className="text-gray-300">•</span>
-              <span className="text-xs font-bold text-gray-700">
-                <strong className="text-gray-900">{filteredOrders.length}</strong>{" "}
-                {filteredOrders.length === 1 ? "Order" : "Orders"}
+              <span className="text-slate-300">•</span>
+              <span className="text-slate-700 font-medium">
+                <strong className="font-bold text-slate-900 tabular-nums">{filteredOrders.length}</strong>{" "}
+                {filteredOrders.length === 1 ? "order" : "orders"}
               </span>
               {canViewFinances() && (
                 <>
-                  <span className="text-gray-300">•</span>
-                  <span className="text-xs font-bold text-emerald-800 bg-emerald-100/80 px-2.5 py-0.5 rounded-lg border border-emerald-200">
-                    Item Sales: <strong className="font-black">₹{activeItemFilterSummary.totalRev.toFixed(2)}</strong>
+                  <span className="text-slate-300">•</span>
+                  <span className="text-emerald-800 font-semibold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md tabular-nums">
+                    Item Sales: <strong>{formatINR(activeItemFilterSummary.totalRev)}</strong>
                   </span>
                 </>
               )}
             </div>
-            <span className="text-[11px] font-semibold text-gray-500">
-              {activeItemFilterSummary.uniqueDishes} matching {activeItemFilterSummary.uniqueDishes === 1 ? "dish" : "dishes"} ({activeDateRange.label})
+            <span className="text-[11px] text-slate-500 font-medium">
+              {activeItemFilterSummary.uniqueDishes}{" "}
+              {activeItemFilterSummary.uniqueDishes === 1 ? "dish" : "dishes"} ({activeDateRange.label})
             </span>
           </div>
         )}
 
-        {/* Quick Clickable Top Sold Items Chips (Top 10 matching items) */}
-        {matchingItemBreakdown.length > 0 && !showItemBreakdownTable && (
-          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-            <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 mr-1">
-              Top Sold:
-            </span>
-            {matchingItemBreakdown.slice(0, 10).map((it) => {
-              const isPicked = selectedItemName.toLowerCase() === it.name.toLowerCase();
-              return (
-                <button
-                  key={it.name}
-                  type="button"
-                  onClick={() => setSelectedItemName(isPicked ? "ALL" : it.name)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                    isPicked
-                      ? "bg-[#e02424] text-white border-[#e02424] shadow-xs"
-                      : "bg-gray-50 text-gray-700 border-gray-200 hover:border-red-300 hover:bg-red-50/40"
-                  }`}
-                >
-                  <span className="truncate max-w-[160px]">{it.name}</span>
-                  <span
-                    className={`px-1.5 py-0.2 rounded text-[10px] font-black ${
-                      isPicked ? "bg-white/25 text-white" : "bg-white text-[#e02424] border border-red-100"
-                    }`}
-                  >
-                    ×{it.qtySold}
-                  </span>
-                  {canViewFinances() && (
-                    <span className={`text-[10px] font-bold ${isPicked ? "text-red-100" : "text-gray-400"}`}>
-                      ₹{it.revenue.toFixed(0)}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Expandable Full Item-Wise Sales Breakdown Table */}
+        {/* Expandable Item-Wise Sales Report Panel */}
         {showItemBreakdownTable && (
-          <div className="pt-2 border-t border-gray-100 space-y-2">
+          <div className="px-4 py-3 bg-slate-50/70 border-b border-slate-200 space-y-2.5">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <span className="text-xs font-bold text-gray-700">
-                Complete Item-Wise Sales Breakdown ({matchingItemBreakdown.length} dishes)
-              </span>
-              <div className="flex items-center gap-1 text-[11px]">
-                <span className="text-gray-400 font-semibold mr-1">Sort by:</span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-slate-800">
+                  Item-Wise Sales Breakdown
+                </span>
+                <span className="text-[11px] text-slate-500 font-medium">
+                  ({matchingItemBreakdown.length} dishes — click any dish to filter orders)
+                </span>
+              </div>
+              <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200 text-[11px]">
                 <button
                   type="button"
                   onClick={() => setItemSortBy("qty")}
-                  className={`px-2 py-1 rounded-md font-bold cursor-pointer ${
-                    itemSortBy === "qty" ? "bg-slate-900 text-white" : "bg-gray-100 text-gray-600"
+                  className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition ${
+                    itemSortBy === "qty" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  Qty Sold
+                  Top Qty
                 </button>
                 {canViewFinances() && (
                   <button
                     type="button"
                     onClick={() => setItemSortBy("revenue")}
-                    className={`px-2 py-1 rounded-md font-bold cursor-pointer ${
-                      itemSortBy === "revenue" ? "bg-slate-900 text-white" : "bg-gray-100 text-gray-600"
+                    className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition ${
+                      itemSortBy === "revenue" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    Revenue (₹)
+                    Top Revenue
                   </button>
                 )}
               </div>
             </div>
 
             {matchingItemBreakdown.length === 0 ? (
-              <p className="text-xs text-gray-400 py-4 text-center">No sold items match this filter.</p>
+              <p className="text-xs text-slate-400 py-4 text-center">No sold items match this filter.</p>
             ) : (
-              <div className="max-h-72 overflow-y-auto rounded-xl border border-gray-200">
+              <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-gray-50 text-[10px] font-bold uppercase text-gray-500 sticky top-0 border-b border-gray-200">
+                  <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 border-b border-slate-200">
                     <tr>
-                      <th className="py-2 px-3">Dish Name</th>
-                      <th className="py-2 px-3">Category</th>
-                      <th className="py-2 px-3 text-right">Qty Sold</th>
-                      <th className="py-2 px-3 text-right">Orders</th>
-                      {canViewFinances() && <th className="py-2 px-3 text-right">Item Sales (₹)</th>}
-                      <th className="py-2 px-3 text-right">Filter</th>
+                      <th className="py-2 px-3 whitespace-nowrap">Dish Name</th>
+                      <th className="py-2 px-3 whitespace-nowrap">Category</th>
+                      <th className="py-2 px-3 text-right whitespace-nowrap">Qty Sold</th>
+                      <th className="py-2 px-3 text-right whitespace-nowrap">Orders</th>
+                      {canViewFinances() && (
+                        <th className="py-2 px-3 text-right whitespace-nowrap">Item Sales</th>
+                      )}
+                      <th className="py-2 px-3 text-right whitespace-nowrap">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100">
+                  <tbody className="divide-y divide-slate-100">
                     {matchingItemBreakdown.map((it) => {
                       const isPicked = selectedItemName.toLowerCase() === it.name.toLowerCase();
                       return (
@@ -1276,29 +1322,29 @@ function OrderHistoryContent() {
                           key={it.name}
                           onClick={() => setSelectedItemName(isPicked ? "ALL" : it.name)}
                           className={`cursor-pointer transition ${
-                            isPicked ? "bg-red-50/70" : "hover:bg-gray-50"
+                            isPicked ? "bg-red-50/70" : "hover:bg-slate-50"
                           }`}
                         >
-                          <td className="py-2 px-3 font-bold text-gray-900">{it.name}</td>
+                          <td className="py-2 px-3 font-semibold text-slate-900">{it.name}</td>
                           <td className="py-2 px-3">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-600 uppercase">
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600 uppercase whitespace-nowrap">
                               {it.category}
                             </span>
                           </td>
-                          <td className="py-2 px-3 text-right font-black text-[#e02424] tabular-nums">
+                          <td className="py-2 px-3 text-right font-bold text-[#e02424] tabular-nums whitespace-nowrap">
                             {it.qtySold}
                           </td>
-                          <td className="py-2 px-3 text-right font-semibold text-gray-600 tabular-nums">
+                          <td className="py-2 px-3 text-right font-medium text-slate-600 tabular-nums whitespace-nowrap">
                             {it.ordersCount}
                           </td>
                           {canViewFinances() && (
-                            <td className="py-2 px-3 text-right font-extrabold text-gray-900 tabular-nums">
-                              ₹{it.revenue.toFixed(2)}
+                            <td className="py-2 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                              {formatINR(it.revenue)}
                             </td>
                           )}
-                          <td className="py-2 px-3 text-right">
-                            <span className="text-[10px] font-bold text-[#e02424] underline">
-                              {isPicked ? "Selected" : "View Orders"}
+                          <td className="py-2 px-3 text-right whitespace-nowrap">
+                            <span className="text-[11px] font-semibold text-[#e02424]">
+                              {isPicked ? "Selected" : "Filter →"}
                             </span>
                           </td>
                         </tr>
@@ -1310,228 +1356,219 @@ function OrderHistoryContent() {
             )}
           </div>
         )}
-      </div>
 
-      {/* Controls & Filter Bar */}
-      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        {/* Status Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-          {[
-            { key: "ALL", label: "All Orders", count: statusCounts.ALL },
-            { key: "COMPLETED", label: "Completed", count: statusCounts.COMPLETED },
-            { key: "ACTIVE", label: "Unsettled / Active", count: statusCounts.ACTIVE },
-            { key: "CANCELLED", label: "Cancelled", count: statusCounts.CANCELLED },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setSelectedStatus(tab.key)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-                selectedStatus === tab.key
-                  ? "bg-[#e02424] text-white shadow-xs"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
-                  selectedStatus === tab.key
-                    ? "bg-white/25 text-white"
-                    : "bg-gray-200 text-gray-700"
-                }`}
-              >
-                {tab.count}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        {/* Search Input */}
-        <div className="relative w-full md:w-72">
-          <FiSearch className="absolute left-3 top-3 text-gray-400 text-sm" />
-          <input
-            type="text"
-            placeholder="Search Order ID, Table #, Item..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-300 rounded-xl text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]"
-          />
-        </div>
-      </div>
-
-      {/* Main Table / Data Grid */}
-      <div className="bg-white rounded-xl border border-gray-200 shadow-xs overflow-hidden">
+        {/* Main Orders Table */}
         {loading ? (
-          <div className="p-12 text-center text-gray-400">
-            <FiRefreshCw className="animate-spin text-2xl mx-auto mb-2 text-[#e02424]" />
-            <p className="text-sm font-medium">Loading order records...</p>
+          <div className="p-14 text-center text-slate-400">
+            <FiRefreshCw className="animate-spin text-2xl mx-auto mb-2.5 text-[#e02424]" />
+            <p className="text-sm font-medium text-slate-600">Loading order records...</p>
           </div>
         ) : filteredOrders.length === 0 ? (
-          <div className="p-12 text-center text-gray-400">
-            <FiShoppingBag className="text-3xl mx-auto mb-2 text-gray-300" />
-            <p className="text-sm font-semibold text-gray-600">No orders found for the selected criteria.</p>
-            <p className="text-xs text-gray-400 mt-1">
+          <div className="p-14 text-center text-slate-400">
+            <FiShoppingBag className="text-3xl mx-auto mb-2.5 text-slate-300" />
+            <p className="text-sm font-semibold text-slate-700">No orders found</p>
+            <p className="text-xs text-slate-500 mt-1">
               {activeDateRange.startDate
-                ? `No orders matching "${activeDateRange.label}". Try picking another date or resetting.`
-                : "Try clearing your search query or switching tabs."}
+                ? `No orders matching "${activeDateRange.label}". Try another date or reset filters.`
+                : "Try clearing your search, category filter, or switching status tabs."}
             </p>
-            {activeDateRange.startDate && (
-              <button
-                onClick={handleClearDateFilter}
-                className="mt-3 px-3 py-1.5 bg-[#e02424] text-white rounded-lg text-xs font-semibold hover:bg-[#c81e1e] transition shadow-xs"
-              >
-                Reset to All Time
-              </button>
+            {(activeDateRange.startDate || hasExplicitItemFilter || searchQuery.trim() !== "") && (
+              <div className="flex items-center justify-center gap-2 mt-4">
+                {activeDateRange.startDate && (
+                  <button
+                    type="button"
+                    onClick={handleClearDateFilter}
+                    className="px-3 py-1.5 bg-[#e02424] text-white rounded-lg text-xs font-semibold hover:bg-[#c81e1e] transition cursor-pointer"
+                  >
+                    Reset Date
+                  </button>
+                )}
+                {(hasExplicitItemFilter || searchQuery.trim() !== "") && (
+                  <button
+                    type="button"
+                    onClick={clearItemFilters}
+                    className="px-3 py-1.5 bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-200 transition cursor-pointer"
+                  >
+                    Clear Search & Filters
+                  </button>
+                )}
+              </div>
             )}
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-gray-50 text-gray-600 uppercase text-[10px] font-bold border-b border-gray-200 tracking-wider">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-slate-50/90 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200/80 tracking-wider">
                 <tr>
-                  <th className="py-3 px-4">Order ID</th>
-                  <th className="py-3 px-4">Date & Time</th>
-                  <th className="py-3 px-4">Table / Area</th>
-                  <th className="py-3 px-4">Items Summary</th>
-                  <th className="py-3 px-4">Total Bill</th>
-                  <th className="py-3 px-4">Method</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Order ID</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Date & Time</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Table</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Items</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Total</th>
+                  <th className="py-3 px-4 text-center whitespace-nowrap">Method</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Status</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
-                {paginatedOrders.map((order) => (
-                  <tr key={order._id} className="hover:bg-gray-50/80 transition">
-                    <td className="py-3 px-4 font-mono font-bold text-gray-900">
-                      {order.orderNumber || `#${order._id.slice(-6).toUpperCase()}`}
-                    </td>
-                    <td className="py-3 px-4 text-gray-600">
-                      <div className="flex items-center gap-1">
-                        <FiCalendar className="text-gray-400 text-xs" />
-                        {new Date(order.createdAt).toLocaleDateString()}
-                      </div>
-                      <div className="text-[10px] text-gray-400 mt-0.5">
-                        {new Date(order.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="inline-flex items-center gap-1 font-bold text-gray-800 bg-gray-100 px-2 py-1 rounded-md whitespace-nowrap">
-                        <MdTableRestaurant className="text-[#e02424]" />
-                        {order.orderType === "TAKEAWAY"
-                          ? "Takeaway"
-                          : `Table #${order.tableId?.tableNumber || "N/A"}`}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-gray-700 max-w-xs">
-                      <div className="flex flex-wrap gap-1">
-                        {(order.items || []).slice(0, 4).map((i, idx) => {
-                          const highlighted = hasActiveItemFilter && isItemMatchingActiveFilter(i.name);
-                          return (
-                            <span
-                              key={idx}
-                              className={`inline-block px-1.5 py-0.5 rounded text-[11px] leading-tight ${
-                                highlighted
-                                  ? "bg-red-100 text-[#e02424] font-black border border-red-200"
-                                  : "text-gray-700"
-                              }`}
-                            >
-                              {i.name} (×{i.quantity})
-                            </span>
-                          );
-                        })}
-                        {(order.items || []).length > 4 && (
-                          <span className="text-[10px] text-gray-400 font-bold self-center">
-                            +{order.items.length - 4} more
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[10px] text-gray-400 mt-0.5">
-                        {(order.items || []).reduce((acc, curr) => acc + (curr.quantity || 1), 0)} items total
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 font-extrabold text-gray-900 text-sm tabular-nums">
-                      ₹{(order.totalAmount || 0).toFixed(2)}
-                    </td>
-                    <td className="py-3 px-4">
-                      {order.paymentMethod ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">
-                          {order.paymentMethod}
+              <tbody className="divide-y divide-slate-100">
+                {paginatedOrders.map((order) => {
+                  const totalItemCount = (order.items || []).reduce((acc, curr) => acc + (curr.quantity || 1), 0);
+                  const created = new Date(order.createdAt);
+                  return (
+                    <tr key={order._id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className="font-mono font-bold text-slate-900 text-xs">
+                          {order.orderNumber || `#${order._id.slice(-6).toUpperCase()}`}
                         </span>
-                      ) : (
-                        <span className="text-[10px] text-slate-400 font-bold uppercase">—</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4">{getStatusBadge(order.status)}</td>
-                    <td className="py-3 px-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {["PENDING", "ORDERED", "PREPARING", "READY"].includes(order.status) && (
-                          <>
-                            <button
-                              onClick={() => {
-                                setSettlingOrder(order);
-                                setSettleMethod("CASH");
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] transition shadow-2xs whitespace-nowrap cursor-pointer"
-                              title="Settle Order & Free Table"
-                            >
-                              Settle & Free
-                            </button>
-                            {order.billPrinted ? (
+                      </td>
+
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <div className="font-medium text-slate-700 text-xs">
+                          {created.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+                        </div>
+                        <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">
+                          {created.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 bg-slate-100/90 border border-slate-200/70 px-2.5 py-1 rounded-lg text-[11px]">
+                          <MdTableRestaurant className="text-[#e02424] text-xs shrink-0" />
+                          {formatTableLabel(order)}
+                        </span>
+                      </td>
+
+                      <td className="py-3 px-4 min-w-[220px] max-w-[340px]">
+                        <div className="flex flex-wrap items-center gap-1">
+                          {(order.items || []).slice(0, 3).map((i, idx) => {
+                            const highlighted = hasActiveItemFilter && isItemMatchingActiveFilter(i.name);
+                            return (
                               <span
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[10px] whitespace-nowrap"
-                                title="Bill already printed — cannot cancel"
+                                key={idx}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] leading-snug max-w-[200px] ${
+                                  highlighted
+                                    ? "bg-red-50 text-[#e02424] font-semibold border border-red-200"
+                                    : "bg-slate-100/80 text-slate-700 font-medium border border-slate-200/60"
+                                }`}
+                                title={`${i.name} ×${i.quantity}`}
                               >
-                                <FiLock size={10} /> Billed
+                                <span className="truncate">{i.name}</span>
+                                <span className={`shrink-0 font-bold ${highlighted ? "text-[#e02424]" : "text-slate-500"}`}>
+                                  ×{i.quantity}
+                                </span>
                               </span>
-                            ) : (
+                            );
+                          })}
+                          {(order.items || []).length > 3 && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-semibold whitespace-nowrap">
+                              +{order.items.length - 3} more
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-400 font-medium mt-1">
+                          {totalItemCount} {totalItemCount === 1 ? "item" : "items"}
+                        </div>
+                        {order.status === "CANCELLED" && order.notes && (
+                          <div
+                            className="text-[10px] text-rose-600 font-medium mt-0.5 truncate max-w-[300px]"
+                            title={order.notes}
+                          >
+                            {order.notes}
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-4 text-right font-bold text-slate-900 text-xs sm:text-sm tabular-nums whitespace-nowrap">
+                        {formatINR(order.totalAmount)}
+                      </td>
+
+                      <td className="py-3 px-4 text-center whitespace-nowrap">
+                        {order.paymentMethod ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 uppercase tracking-wide">
+                            {order.paymentMethod}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-300 font-medium">—</span>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-4 whitespace-nowrap">{getStatusBadge(order.status)}</td>
+
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {["PENDING", "ORDERED", "PREPARING", "READY"].includes(order.status) && (
+                            <>
                               <button
+                                type="button"
+                                onClick={() => {
+                                  setSettlingOrder(order);
+                                  setSettleMethod("CASH");
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] transition shadow-2xs whitespace-nowrap cursor-pointer"
+                                title="Settle Order & Free Table"
+                              >
+                                Settle
+                              </button>
+                              {order.billPrinted && (
+                                <span
+                                  className="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[10px] whitespace-nowrap"
+                                  title="Bill already printed — cancelling requires a reason"
+                                >
+                                  <FiLock size={10} /> Billed
+                                </span>
+                              )}
+                              <button
+                                type="button"
                                 onClick={() => {
                                   setCancellingOrder(order);
-                                  setCancelReason("Cancelled from Order History");
+                                  setCancelReason("");
                                 }}
-                                className="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-[10px] transition whitespace-nowrap cursor-pointer"
-                                title="Cancel Order"
+                                className="px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-[11px] transition whitespace-nowrap cursor-pointer"
+                                title={order.billPrinted ? "Cancel printed bill (reason required)" : "Cancel Order"}
                               >
                                 Cancel
                               </button>
-                            )}
-                          </>
-                        )}
-                        <button
-                          onClick={() => setSelectedOrder(order)}
-                          className="p-1.5 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 transition cursor-pointer"
-                          title="View Details"
-                        >
-                          <FiEye className="text-sm" />
-                        </button>
-                        <button
-                          onClick={() => handlePrintReceipt(order)}
-                          className="p-1.5 rounded-lg bg-[#fdf2f2] text-[#e02424] hover:bg-[#fde8e8] transition cursor-pointer"
-                          title="Print Receipt"
-                        >
-                          <FiPrinter className="text-sm" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrder(order)}
+                            className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 transition cursor-pointer"
+                            title="View Details"
+                          >
+                            <FiEye className="text-sm" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handlePrintReceipt(order)}
+                            className="p-1.5 rounded-lg bg-red-50 text-[#e02424] hover:bg-red-100 transition cursor-pointer"
+                            title="Print Receipt"
+                          >
+                            <FiPrinter className="text-sm" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
 
             {/* Fast Pagination Bar */}
             {filteredOrders.length > pageSize && (
-              <div className="px-4 py-3 border-t border-gray-200 bg-gray-50/70 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2 text-gray-600">
+              <div className="px-4 py-3 border-t border-slate-100 bg-slate-50/70 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2 text-slate-600">
                   <span>
                     Showing{" "}
-                    <strong className="text-gray-900">
+                    <strong className="text-slate-900 tabular-nums">
                       {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filteredOrders.length)}
                     </strong>{" "}
-                    of <strong className="text-gray-900">{filteredOrders.length}</strong> orders
+                    of <strong className="text-slate-900 tabular-nums">{filteredOrders.length}</strong> orders
                   </span>
                   <select
                     value={pageSize}
                     onChange={(e) => setPageSize(Number(e.target.value))}
-                    className="ml-2 px-2 py-1 bg-white border border-gray-300 rounded-lg text-xs font-semibold cursor-pointer"
+                    className="ml-2 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer"
                   >
                     <option value={25}>25 / page</option>
                     <option value={50}>50 / page</option>
@@ -1544,18 +1581,18 @@ function OrderHistoryContent() {
                     type="button"
                     disabled={currentPage <= 1}
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 font-bold hover:bg-gray-100 disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
                   >
                     <FiChevronLeft size={13} /> Prev
                   </button>
-                  <span className="px-2.5 py-1 font-bold text-gray-700">
+                  <span className="px-2.5 py-1 font-semibold text-slate-600 tabular-nums">
                     Page {currentPage} / {totalPages}
                   </span>
                   <button
                     type="button"
                     disabled={currentPage >= totalPages}
                     onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 font-bold hover:bg-gray-100 disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
                   >
                     Next <FiChevronRight size={13} />
                   </button>
@@ -1603,8 +1640,8 @@ function OrderHistoryContent() {
 
               <div className="py-4 space-y-3">
                 <div className="flex justify-between text-xs text-gray-600">
-                  <span>Table Number:</span>
-                  <span className="font-bold text-gray-900">Table #{selectedOrder.tableId?.tableNumber || "N/A"}</span>
+                  <span>Table:</span>
+                  <span className="font-bold text-gray-900">{formatTableLabel(selectedOrder)}</span>
                 </div>
                 <div className="flex justify-between text-xs text-gray-600">
                   <span>Order Time:</span>
@@ -1641,7 +1678,7 @@ function OrderHistoryContent() {
 
                 <div className="pt-3 border-t border-gray-200 flex justify-between items-center">
                   <span className="text-sm font-bold text-gray-800">Grand Total:</span>
-                  <span className="text-xl font-extrabold text-[#e02424]">₹{(selectedOrder.totalAmount || 0).toFixed(2)}</span>
+                  <span className="text-xl font-extrabold text-[#e02424] tabular-nums">{formatINR(selectedOrder.totalAmount)}</span>
                 </div>
               </div>
 
@@ -1657,17 +1694,15 @@ function OrderHistoryContent() {
                     >
                       <FiCheckCircle /> Settle & Free Table
                     </button>
-                    {!selectedOrder.billPrinted && (
-                      <button
-                        onClick={() => {
-                          setCancellingOrder(selectedOrder);
-                          setCancelReason("Cancelled from Order History");
-                        }}
-                        className="py-2.5 px-3 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <FiAlertCircle /> Cancel
-                      </button>
-                    )}
+                    <button
+                      onClick={() => {
+                        setCancellingOrder(selectedOrder);
+                        setCancelReason("");
+                      }}
+                      className="py-2.5 px-3 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <FiAlertCircle /> Cancel
+                    </button>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -1738,8 +1773,8 @@ function OrderHistoryContent() {
                 {/* Bill Amount */}
                 <div className="bg-gray-50 p-3.5 rounded-xl border border-gray-200 flex items-center justify-between">
                   <span className="text-xs font-semibold text-gray-600">Total Settlement Bill:</span>
-                  <span className="text-2xl font-black text-gray-900">
-                    ₹{(settlingOrder.totalAmount || 0).toFixed(2)}
+                  <span className="text-2xl font-black text-gray-900 tabular-nums">
+                    {formatINR(settlingOrder.totalAmount)}
                   </span>
                 </div>
 
@@ -1846,45 +1881,84 @@ function OrderHistoryContent() {
               </div>
 
               <div className="py-4 space-y-3">
-                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 font-medium">
-                  ⚠️ This will cancel the order, mark table as AVAILABLE, and permanently record it as <span className="font-bold text-red-700">CANCELLED</span> in Order History.
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 font-medium">
+                  {cancellingOrder.billPrinted
+                    ? "⚠️ This bill was already printed. Enter a mandatory cancellation reason — it will be permanently logged in Order History and the table will be freed."
+                    : "⚠️ This will cancel the order, mark the table as AVAILABLE, and permanently record it as CANCELLED in Order History."}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                    Quick Reasons
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      "Wrong bill punched",
+                      "Customer cancelled order",
+                      "Duplicate bill",
+                      "Table shifted / merged",
+                      "Customer walked out",
+                    ].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setCancelReason(preset)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                          cancelReason === preset
+                            ? "bg-red-50 text-[#e02424] border-red-300"
+                            : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-gray-700 block mb-1.5">
-                    Cancellation Reason (Optional):
+                  <label className="text-xs font-bold text-gray-800 block mb-1.5">
+                    Cancellation Reason <span className="text-red-600">*</span>
                   </label>
-                  <input
-                    type="text"
+                  <textarea
+                    rows={3}
                     value={cancelReason}
                     onChange={(e) => setCancelReason(e.target.value)}
-                    placeholder="e.g. Customer changed mind, wrong punch, etc."
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-xl text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500"
+                    placeholder="Enter exact reason for cancelling this bill (required)..."
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-xl text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 resize-none"
+                    autoFocus
                   />
+                  {cancelReason.trim().length > 0 && cancelReason.trim().length < 3 && (
+                    <p className="text-[11px] text-red-600 font-semibold mt-1">
+                      Please enter at least 3 characters.
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div className="flex items-center gap-3 mt-2">
                 <button
                   type="button"
-                  onClick={() => setCancellingOrder(null)}
+                  onClick={() => {
+                    setCancellingOrder(null);
+                    setCancelReason("");
+                  }}
                   disabled={isCancelling}
-                  className="flex-1 py-2.5 bg-gray-100 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-200 transition"
+                  className="flex-1 py-2.5 bg-gray-100 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-200 transition cursor-pointer"
                 >
                   Keep Order
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmCancel}
-                  disabled={isCancelling}
-                  className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+                  disabled={isCancelling || cancelReason.trim().length < 3}
+                  className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {isCancelling ? (
                     <>
                       <FiRefreshCw className="animate-spin text-sm" /> Cancelling...
                     </>
                   ) : (
-                    "Yes, Cancel Order"
+                    "Confirm Cancel Bill"
                   )}
                 </button>
               </div>
@@ -1900,8 +1974,8 @@ export default function OrderHistoryPage() {
   return (
     <Suspense
       fallback={
-        <div className="p-8 text-center text-gray-500 font-medium">
-          Loading Orders & History...
+        <div className="p-8 text-center text-slate-500 font-sans font-medium">
+          Loading Order History...
         </div>
       }
     >
