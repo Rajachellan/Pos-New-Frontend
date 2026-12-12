@@ -49,11 +49,13 @@ export default function DashboardLayoutWrapper({
 
   if (isTVMode) {
     return (
-      <main className="w-screen h-screen overflow-hidden bg-slate-950 text-slate-100 antialiased select-none">
+      <main className="w-screen h-screen overflow-hidden bg-[#f8fafc] text-slate-900 font-sans antialiased select-none">
         {children}
       </main>
     );
   }
+
+  const isFixedWorkspace = pathname?.startsWith("/user-dashboard/menus");
 
   return (
     <section className="flex h-screen w-full overflow-hidden bg-slate-50/80 relative font-sans">
@@ -69,7 +71,15 @@ export default function DashboardLayoutWrapper({
           sidebarCollapsed={sidebarCollapsed}
           onToggleSidebarCollapse={() => setSidebarCollapsed((prev) => !prev)}
         />
-        <main className="flex-1 overflow-y-auto overflow-x-clip min-w-0 w-full">{children}</main>
+        <main
+          className={
+            isFixedWorkspace
+              ? "flex-1 min-h-0 min-w-0 w-full overflow-hidden flex flex-col"
+              : "flex-1 min-h-0 min-w-0 w-full overflow-y-auto overflow-x-clip"
+          }
+        >
+          {children}
+        </main>
       </div>
     </section>
   );

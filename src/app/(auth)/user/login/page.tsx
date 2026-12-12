@@ -82,7 +82,7 @@ function LoginPage() {
                   Hotel Management System
                 </p>
 
-                <h1 className="font-playfair text-2xl sm:text-3xl lg:text-4xl font-bold leading-tight">
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold leading-tight">
                   Manage your hotel with confidence.
                 </h1>
 
@@ -104,7 +104,7 @@ function LoginPage() {
                   Secure Access
                 </span>
 
-                <h2 className="mt-3 sm:mt-4 font-playfair text-2xl sm:text-3xl font-bold text-gray-900">
+                <h2 className="mt-3 sm:mt-4 text-2xl sm:text-3xl font-bold text-gray-900">
                   Welcome back
                 </h2>
 

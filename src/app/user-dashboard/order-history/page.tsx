@@ -24,11 +24,12 @@ import {
   FiChevronLeft,
   FiChevronRight,
   FiLock,
+  FiTrash2,
 } from "react-icons/fi";
 import { MdTableRestaurant } from "react-icons/md";
 import { useAuth } from "@/src/app/context/AuthContext";
 import { getActiveBranchReceiptInfo, generateThermalReceiptHtml } from "../../utils/receiptBranding";
-import { getCached, setCached, getSelectedBranchKey } from "../../services/posCache";
+import { getCached, setCached, invalidatePosCache, getSelectedBranchKey } from "../../services/posCache";
 
 interface OrderItem {
   _id: string;
@@ -213,7 +214,8 @@ const calculateDateRange = (
 };
 
 function OrderHistoryContent() {
-  const { canViewFinances } = useAuth();
+  const { canViewFinances, isAdmin, isSuperAdmin } = useAuth();
+  const canDeleteOrders = isAdmin() || isSuperAdmin();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
 
@@ -260,6 +262,10 @@ function OrderHistoryContent() {
   const [cancellingOrder, setCancellingOrder] = useState<Order | null>(null);
   const [cancelReason, setCancelReason] = useState<string>("Cancelled from Order History");
   const [isCancelling, setIsCancelling] = useState<boolean>(false);
+
+  // Admin Soft-Delete Dialog State
+  const [deletingOrder, setDeletingOrder] = useState<Order | null>(null);
+  const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
   // Active filter range sent to server
   const [activeDateRange, setActiveDateRange] = useState<{
@@ -407,6 +413,29 @@ function OrderHistoryContent() {
       alert(err.response?.data?.message || "Failed to cancel order");
     } finally {
       setIsCancelling(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingOrder || !canDeleteOrders) return;
+    const targetId = deletingOrder._id;
+    try {
+      setIsDeleting(true);
+      await api.delete(`/orders/${targetId}`);
+
+      // Instantly remove from visible UI while remaining archived in MongoDB
+      setOrders((prev) => prev.filter((o) => o._id !== targetId));
+      invalidatePosCache("orders:history:");
+      setDeletingOrder(null);
+      if (selectedOrder && selectedOrder._id === targetId) {
+        setSelectedOrder(null);
+      }
+      await fetchOrders();
+    } catch (err: any) {
+      console.error("Failed to delete order:", err);
+      alert(err.response?.data?.message || "Failed to delete order");
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -1546,6 +1575,16 @@ function OrderHistoryContent() {
                           >
                             <FiPrinter className="text-sm" />
                           </button>
+                          {canDeleteOrders && (
+                            <button
+                              type="button"
+                              onClick={() => setDeletingOrder(order)}
+                              className="p-1.5 rounded-lg bg-slate-100 text-slate-500 hover:bg-rose-100 hover:text-rose-700 transition cursor-pointer"
+                              title="Delete from Order History (Admin)"
+                            >
+                              <FiTrash2 className="text-sm" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1720,16 +1759,26 @@ function OrderHistoryContent() {
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center gap-3 mt-4">
+                <div className="flex items-center gap-2 mt-4">
                   <button
                     onClick={() => handlePrintReceipt(selectedOrder)}
-                    className="flex-1 py-2.5 bg-[#e02424] text-white rounded-xl text-xs font-bold hover:bg-[#c81e1e] transition flex items-center justify-center gap-2 shadow-sm"
+                    className="flex-1 py-2.5 bg-[#e02424] text-white rounded-xl text-xs font-bold hover:bg-[#c81e1e] transition flex items-center justify-center gap-2 shadow-sm cursor-pointer"
                   >
                     <FiPrinter /> Print Receipt
                   </button>
+                  {canDeleteOrders && (
+                    <button
+                      type="button"
+                      onClick={() => setDeletingOrder(selectedOrder)}
+                      className="px-3.5 py-2.5 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold hover:bg-rose-100 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                      title="Delete from Order History"
+                    >
+                      <FiTrash2 size={13} /> Delete
+                    </button>
+                  )}
                   <button
                     onClick={() => setSelectedOrder(null)}
-                    className="px-4 py-2.5 bg-gray-100 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-200 transition"
+                    className="px-4 py-2.5 bg-gray-100 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-200 transition cursor-pointer"
                   >
                     Close
                   </button>
@@ -1959,6 +2008,72 @@ function OrderHistoryContent() {
                     </>
                   ) : (
                     "Confirm Cancel Bill"
+                  )}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+      {/* Admin Soft-Delete Order Modal */}
+      <AnimatePresence>
+        {deletingOrder && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-gray-100"
+            >
+              <button
+                type="button"
+                onClick={() => setDeletingOrder(null)}
+                disabled={isDeleting}
+                className="absolute right-4 top-4 text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100 cursor-pointer"
+              >
+                <FiX className="text-lg" />
+              </button>
+
+              <div className="text-center pb-4 border-b border-gray-100">
+                <span className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 inline-flex items-center justify-center font-bold text-xl mb-2">
+                  <FiTrash2 />
+                </span>
+                <h3 className="text-lg font-bold text-gray-900">Delete Order from History?</h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Order {deletingOrder.orderNumber || `#${deletingOrder._id.slice(-6).toUpperCase()}`} •{" "}
+                  {formatTableLabel(deletingOrder)} • {formatINR(deletingOrder.totalAmount)}
+                </p>
+              </div>
+
+              <div className="py-4">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-700 font-medium leading-relaxed">
+                  This order will be removed from Order History and active reports, while staying safely archived in the database.
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 mt-1">
+                <button
+                  type="button"
+                  onClick={() => setDeletingOrder(null)}
+                  disabled={isDeleting}
+                  className="flex-1 py-2.5 bg-gray-100 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-200 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDelete}
+                  disabled={isDeleting}
+                  className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
+                >
+                  {isDeleting ? (
+                    <>
+                      <FiRefreshCw className="animate-spin text-sm" /> Deleting...
+                    </>
+                  ) : (
+                    <>
+                      <FiTrash2 size={13} /> Delete Order
+                    </>
                   )}
                 </button>
               </div>

@@ -5,7 +5,6 @@ import { AxiosError } from "axios";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import {
-  FiClock,
   FiRefreshCw,
   FiMaximize,
   FiMinimize,
@@ -15,10 +14,12 @@ import {
   FiChevronDown,
   FiCheck,
   FiMapPin,
-  FiArrowLeft
+  FiArrowLeft,
+  FiShoppingBag,
 } from "react-icons/fi";
 import { FaUtensils, FaBell, FaBullhorn } from "react-icons/fa6";
-import { RiFireLine, RiRestaurantLine } from "react-icons/ri";
+import { RiFireFill, RiFireLine, RiRestaurantLine } from "react-icons/ri";
+import { MdMeetingRoom } from "react-icons/md";
 import api from "../../../services/api";
 import { getSocket, joinBranchRoom, leaveBranchRoom } from "../../../services/socket";
 import { playNewOrderChime, initAudioContext } from "../../../services/sound";
@@ -87,6 +88,7 @@ export default function CustomerTvDisplayPage() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [currentTime, setCurrentTime] = useState<number>(Date.now());
   const [activeAnnouncement, setActiveAnnouncement] = useState<string | null>(null);
+  const [newlyReadyIds, setNewlyReadyIds] = useState<Record<string, boolean>>({});
   const announcedOrderIdsRef = useRef<Set<string>>(new Set());
 
   // 1. Clock timer
@@ -217,6 +219,15 @@ export default function CustomerTvDisplayPage() {
           
           setActiveAnnouncement(`Order #${tokenClean} (${locClean}) is READY FOR PICKUP!`);
           announceOrder(tokenClean, locClean);
+          setNewlyReadyIds((prev) => ({ ...prev, [order._id]: true }));
+          setTimeout(() => {
+            setNewlyReadyIds((prev) => {
+              if (!prev[order._id]) return prev;
+              const next = { ...prev };
+              delete next[order._id];
+              return next;
+            });
+          }, 12000);
           setTimeout(() => setActiveAnnouncement(null), 8000);
         }
       });
@@ -347,47 +358,59 @@ export default function CustomerTvDisplayPage() {
     return order.orderType || "Dine-In";
   }
 
+  function getOrderIcon(order: CustomerOrder, size = 13) {
+    if (typeof order.tableId === "object" && order.tableId?.tableNumber) {
+      return <RiRestaurantLine size={size} className="shrink-0" />;
+    }
+    if (order.roomNumber) {
+      return <MdMeetingRoom size={size} className="shrink-0" />;
+    }
+    return <FiShoppingBag size={size} className="shrink-0" />;
+  }
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col select-none font-sans overflow-hidden">
+    <div className="h-screen w-screen bg-slate-100 text-slate-900 flex flex-col select-none font-sans overflow-hidden">
       {/* ============================================================== */}
-      {/* 1. TOP STATUS BAR (OPTIMIZED FOR LARGE TV DISPLAYS)           */}
+      {/* 1. RICH BRAND RED-TO-ORANGE GRADIENT HEADER                    */}
       {/* ============================================================== */}
-      <header className="flex-none bg-slate-900/95 border-b border-slate-800 px-6 sm:px-8 py-3.5 shadow-2xl backdrop-blur-md z-30">
-        <div className="flex items-center justify-between gap-4">
-          {/* Left: Branding & Outlet Switcher */}
-          <div className="flex items-center gap-4">
+      <header className="flex-none bg-gradient-to-r from-[#9b1c1c] via-[#e02424] to-[#ea580c] text-white px-5 xl:px-6 shadow-md z-30">
+        <div className="h-[80px] xl:h-[86px] flex items-center justify-between gap-4">
+          {/* Left: Back, White Logo, Title & Outlet Switcher */}
+          <div className="flex items-center gap-3 min-w-0">
             <Link
               href="/user-dashboard/kitchen"
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+              className="h-8 w-8 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white transition flex items-center justify-center shrink-0"
               title="Return to Kitchen KDS"
             >
-              <FiArrowLeft size={18} />
+              <FiArrowLeft size={15} />
             </Link>
 
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 to-rose-600 flex items-center justify-center text-white shadow-lg shadow-rose-600/20">
+            <div className="w-11 h-11 rounded-xl bg-white text-[#e02424] flex items-center justify-center shadow-sm shrink-0">
               <FaUtensils size={20} />
             </div>
 
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2">
-                <span>ORDER STATUS DISPLAY</span>
+            <div className="min-w-0">
+              <h1 className="text-[20px] xl:text-[24px] font-bold text-white leading-tight whitespace-nowrap tracking-tight">
+                ORDER STATUS DISPLAY
               </h1>
-              <div className="flex items-center gap-2 mt-0.5">
+              <div className="flex items-center gap-2 mt-1">
                 {/* Outlet selector */}
                 <div className="relative" data-branch-dropdown>
                   <button
                     type="button"
                     onClick={() => setBranchDropdownOpen(!branchDropdownOpen)}
-                    className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-widest text-amber-400 hover:text-amber-300 transition cursor-pointer bg-slate-800 px-2.5 py-0.5 rounded-lg border border-slate-700"
+                    className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase text-white bg-white/15 hover:bg-white/25 px-2.5 py-0.5 rounded-lg border border-white/25 transition cursor-pointer"
                   >
-                    <FiMapPin size={11} />
-                    <span>{selectedBranchId === "ALL" ? "ALL OUTLETS" : branch?.branchName || "OUTLET"}</span>
-                    <FiChevronDown size={11} className={branchDropdownOpen ? "rotate-180" : ""} />
+                    <FiMapPin size={12} />
+                    <span className="max-w-[200px] truncate">
+                      {selectedBranchId === "ALL" ? "ALL OUTLETS" : branch?.branchName || "OUTLET"}
+                    </span>
+                    <FiChevronDown size={12} className={branchDropdownOpen ? "rotate-180 transition-transform" : "transition-transform"} />
                   </button>
 
                   {branchDropdownOpen && (
-                    <div className="absolute left-0 top-full mt-2 w-56 bg-slate-950 border border-slate-700 rounded-2xl p-2 shadow-2xl z-50">
-                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-3 py-1.5">
+                    <div className="absolute left-0 top-full mt-2 w-60 bg-white border border-slate-200 rounded-xl p-1.5 shadow-xl z-50 text-slate-900">
+                      <p className="text-[12px] font-semibold text-slate-500 uppercase px-2.5 py-1.5">
                         Switch Display Outlet
                       </p>
                       <button
@@ -399,8 +422,8 @@ export default function CustomerTvDisplayPage() {
                           setBranchDropdownOpen(false);
                           fetchKitchenOrders("ALL");
                         }}
-                        className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-between ${
-                          selectedBranchId === "ALL" ? "bg-rose-600 text-white" : "text-gray-300 hover:bg-white/10"
+                        className={`w-full text-left px-3 py-2 rounded-lg text-[13px] font-semibold transition flex items-center justify-between cursor-pointer ${
+                          selectedBranchId === "ALL" ? "bg-[#fdf2f2] text-[#e02424]" : "text-slate-700 hover:bg-slate-100"
                         }`}
                       >
                         <span>All Outlets</span>
@@ -417,8 +440,8 @@ export default function CustomerTvDisplayPage() {
                             setBranchDropdownOpen(false);
                             fetchKitchenOrders(b._id);
                           }}
-                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-between ${
-                            selectedBranchId === b._id ? "bg-rose-600 text-white" : "text-gray-300 hover:bg-white/10"
+                          className={`w-full text-left px-3 py-2 rounded-lg text-[13px] font-semibold transition flex items-center justify-between cursor-pointer ${
+                            selectedBranchId === b._id ? "bg-[#fdf2f2] text-[#e02424]" : "text-slate-700 hover:bg-slate-100"
                           }`}
                         >
                           <span className="truncate">{b.branchName}</span>
@@ -429,44 +452,44 @@ export default function CustomerTvDisplayPage() {
                   )}
                 </div>
 
-                <span className="text-slate-600">•</span>
+                <span className="text-white/40">•</span>
                 <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black tracking-wider uppercase ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${
                     isConnected
-                      ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                      : "bg-rose-500/10 text-rose-400 border border-rose-500/20 animate-pulse"
+                      ? "bg-emerald-500/25 text-white border-emerald-200/40"
+                      : "bg-slate-950/35 text-amber-100 border-white/25"
                   }`}
                 >
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className={`w-2 h-2 rounded-full ${isConnected ? "bg-emerald-300" : "bg-amber-300"}`} />
                   LIVE TV
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Center: Live Date & Clock */}
-          <div className="hidden md:flex flex-col items-center">
-            <div className="text-3xl lg:text-4xl font-black font-mono tracking-tight text-slate-100">
+          {/* Center: Large Distance-Readable Live Clock & Date */}
+          <div className="hidden md:flex flex-col items-center shrink-0">
+            <div className="text-[30px] xl:text-[36px] font-bold tabular-nums text-white leading-none drop-shadow-xs">
               {timeFormatted}
             </div>
-            <div className="text-xs font-bold uppercase tracking-widest text-slate-400 mt-0.5">
+            <div className="text-[12px] font-semibold text-white/85 mt-1">
               {dateFormatted}
             </div>
           </div>
 
-          {/* Right: Sound, Voice & Fullscreen Controls */}
-          <div className="flex items-center gap-3">
+          {/* Right: Small Quiet Header Controls */}
+          <div className="flex items-center gap-1.5 shrink-0">
             {/* Voice Announcement Toggle */}
             <button
               onClick={() => setIsVoiceAnnounceEnabled((v) => !v)}
-              className={`p-3 rounded-2xl border transition-all active:scale-95 flex items-center gap-1.5 text-xs font-black uppercase tracking-wider ${
+              className={`h-8 px-2.5 rounded-lg border text-[12px] font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                 isVoiceAnnounceEnabled
-                  ? "bg-purple-500/15 border-purple-500/30 text-purple-300 shadow-md shadow-purple-500/10"
-                  : "bg-slate-800 border-slate-700 text-slate-500 hover:text-slate-300"
+                  ? "bg-white/20 border-white/30 text-white hover:bg-white/30"
+                  : "bg-black/15 border-white/20 text-white/70 hover:bg-white/15"
               }`}
               title={isVoiceAnnounceEnabled ? "Voice Announce: ON" : "Voice Announce: OFF"}
             >
-              <FaBullhorn size={16} />
+              <FaBullhorn size={12} />
               <span className="hidden sm:inline">{isVoiceAnnounceEnabled ? "Voice On" : "Voice Off"}</span>
             </button>
 
@@ -476,40 +499,40 @@ export default function CustomerTvDisplayPage() {
                 initAudioContext();
                 setIsSoundMuted((m) => !m);
               }}
-              className={`p-3 rounded-2xl border transition-all active:scale-95 flex items-center justify-center ${
+              className={`h-8 w-8 rounded-lg border transition flex items-center justify-center cursor-pointer ${
                 isSoundMuted
-                  ? "bg-slate-800 border-slate-700 text-slate-500 hover:text-slate-300"
-                  : "bg-amber-500/15 border-amber-500/30 text-amber-400 shadow-md shadow-amber-500/10"
+                  ? "bg-black/15 border-white/20 text-white/70 hover:bg-white/15"
+                  : "bg-white/20 border-white/30 text-white hover:bg-white/30"
               }`}
               title={isSoundMuted ? "Unmute Sound" : "Mute Sound"}
             >
-              {isSoundMuted ? <FiVolumeX size={18} /> : <FiVolume2 size={18} />}
+              {isSoundMuted ? <FiVolumeX size={14} /> : <FiVolume2 size={14} />}
             </button>
 
             {/* Manual Refresh */}
             <button
               onClick={() => fetchKitchenOrders()}
-              className="p-3 rounded-2xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition-all active:scale-95 flex items-center justify-center"
+              className="h-8 w-8 rounded-lg border border-white/25 bg-white/15 hover:bg-white/25 text-white transition flex items-center justify-center cursor-pointer"
               title="Refresh Orders"
             >
-              <FiRefreshCw size={18} className={loading ? "animate-spin text-amber-400" : ""} />
+              <FiRefreshCw size={14} className={loading ? "animate-spin" : ""} />
             </button>
 
             {/* Switch to Chef KDS View */}
             <Link
               href="/user-dashboard/kitchen/tv"
-              className="hidden lg:inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs uppercase tracking-wider border border-slate-700 transition cursor-pointer"
+              className="hidden lg:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold text-[12px] border border-white/25 transition cursor-pointer whitespace-nowrap"
             >
-              <RiFireLine size={16} className="text-rose-400" />
+              <RiFireLine size={13} />
               <span>Chef KDS</span>
             </Link>
 
             {/* Fullscreen TV Mode */}
             <button
               onClick={toggleFullscreen}
-              className="px-4 py-2.5 rounded-2xl border border-rose-500/30 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 font-black text-xs uppercase tracking-widest transition-all active:scale-95 flex items-center gap-2 shadow-lg shadow-rose-600/10"
+              className="h-8 px-2.5 rounded-lg border border-white/25 bg-white/15 hover:bg-white/25 text-white font-semibold text-[12px] transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              {isFullscreen ? <FiMinimize size={16} /> : <FiMaximize size={16} />}
+              {isFullscreen ? <FiMinimize size={13} /> : <FiMaximize size={13} />}
               <span>{isFullscreen ? "EXIT" : "FULLSCREEN"}</span>
             </button>
           </div>
@@ -519,16 +542,17 @@ export default function CustomerTvDisplayPage() {
         <AnimatePresence>
           {activeAnnouncement && (
             <motion.div
-              initial={{ opacity: 0, y: -25, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -25, scale: 0.95 }}
-              className="mt-3 bg-gradient-to-r from-emerald-600 via-green-600 to-teal-600 text-white px-6 py-3 rounded-2xl font-black text-base sm:text-lg uppercase tracking-wider flex items-center justify-between shadow-2xl border border-emerald-400/40"
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.25 }}
+              className="mb-3 bg-emerald-600 text-white px-5 py-2.5 rounded-xl font-bold text-base xl:text-lg flex items-center justify-between shadow-md border border-emerald-400/40"
             >
-              <div className="flex items-center gap-3.5">
-                <FaBell className="animate-bounce text-amber-300 text-xl" />
-                <span className="drop-shadow-md">📢 {activeAnnouncement}</span>
+              <div className="flex items-center gap-3 min-w-0">
+                <FaBell className="text-white text-lg shrink-0" />
+                <span className="truncate">📢 {activeAnnouncement}</span>
               </div>
-              <span className="text-xs bg-black/20 px-3 py-1 rounded-full uppercase tracking-widest text-emerald-100">
+              <span className="text-[12px] font-semibold bg-white/20 px-3 py-1 rounded-full uppercase text-white shrink-0">
                 Collect at Counter
               </span>
             </motion.div>
@@ -537,47 +561,50 @@ export default function CustomerTvDisplayPage() {
       </header>
 
       {/* ============================================================== */}
-      {/* 2. SPLIT SCREEN: PREPARING (LEFT) vs READY FOR PICKUP (RIGHT)   */}
+      {/* 2. ASYMMETRIC SPLIT: PREPARING (38%) vs READY FOR PICKUP (62%) */}
       {/* ============================================================== */}
-      <main className="flex-1 grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-800/80 min-h-0 bg-slate-950">
-        
+      <main className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[38fr_62fr] overflow-hidden">
         {/* ============================================================ */}
-        {/* COLUMN 1: NOW PREPARING / IN THE KITCHEN                     */}
+        {/* LEFT PANEL (38%): PREPARING — SOFT BLUE PANEL                */}
         {/* ============================================================ */}
-        <section className="flex flex-col min-h-0 p-6 lg:p-8 bg-gradient-to-b from-slate-900/60 to-slate-950/80">
-          {/* Column Header */}
-          <div className="flex items-center justify-between pb-6 border-b border-slate-800">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-lg shadow-amber-500/10">
-                <RiFireLine size={26} className="animate-pulse" />
+        <section className="flex flex-col min-h-0 p-4 xl:p-6 bg-gradient-to-b from-blue-50 via-[#eff6ff] to-slate-50 border-b md:border-b-0 md:border-r border-blue-200/80 overflow-hidden">
+          {/* Panel Header */}
+          <div className="flex-none flex items-center justify-between pb-3.5 xl:pb-4 border-b border-blue-200/70 gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 xl:w-12 xl:h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                <RiFireFill size={24} className="animate-tv-flame" />
               </div>
-              <div>
-                <h2 className="text-2xl lg:text-3xl font-black uppercase tracking-tight text-amber-400 flex items-center gap-2">
-                  <span>PREPARING</span>
+              <div className="min-w-0">
+                <h2 className="text-[20px] xl:text-[24px] font-bold uppercase text-blue-900 leading-tight">
+                  PREPARING
                 </h2>
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-0.5">
+                <p className="text-[12px] xl:text-[13px] font-semibold text-blue-700/80 mt-0.5 truncate">
                   Your food is being cooked with care
                 </p>
               </div>
             </div>
 
-            <span className="px-4 py-1.5 rounded-2xl bg-amber-500/10 text-amber-400 border border-amber-500/30 font-black text-xl lg:text-2xl">
+            <span className="min-w-[48px] h-10 px-3 rounded-xl bg-blue-600 text-white font-bold text-[20px] xl:text-[22px] tabular-nums flex items-center justify-center shadow-xs shrink-0">
               {preparingOrders.length.toString().padStart(2, "0")}
             </span>
           </div>
 
-          {/* Tokens Grid */}
-          <div className="flex-1 overflow-y-auto pt-6 scrollbar-none">
+          {/* Compact White Tiles (4 per row) */}
+          <div className="flex-1 min-h-0 overflow-y-auto pt-4 scrollbar-none">
             {preparingOrders.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-slate-600 space-y-3 py-16">
-                <RiRestaurantLine size={54} className="opacity-40" />
-                <p className="text-lg font-black uppercase tracking-widest text-slate-500">
+              <div className="h-full flex flex-col items-center justify-center text-center px-6 py-10">
+                <div className="w-16 h-16 rounded-2xl bg-white border border-blue-200 text-blue-500 flex items-center justify-center shadow-xs mb-3">
+                  <RiRestaurantLine size={32} />
+                </div>
+                <p className="text-[17px] font-bold text-slate-800">
                   All Kitchen Orders Clear
                 </p>
-                <p className="text-xs text-slate-600">New orders will show up here automatically</p>
+                <p className="text-[13px] font-normal text-slate-500 mt-1">
+                  New orders will show up here automatically
+                </p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 xl:gap-3 items-start">
                 <AnimatePresence>
                   {preparingOrders.map((order) => {
                     const token = getOrderBadgeLabel(order);
@@ -586,21 +613,20 @@ export default function CustomerTvDisplayPage() {
                     return (
                       <motion.div
                         layout
-                        initial={{ opacity: 0, scale: 0.85 }}
+                        initial={{ opacity: 0, scale: 0.94 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.85 }}
+                        exit={{ opacity: 0, scale: 0.94 }}
+                        transition={{ duration: 0.2 }}
                         key={order._id}
-                        className="rounded-3xl border border-slate-800 bg-slate-900/90 hover:border-amber-500/40 p-5 flex flex-col items-center justify-center shadow-lg transition-all"
+                        className="rounded-xl border border-blue-200/80 bg-white px-2 py-3 xl:px-2.5 xl:py-3.5 min-h-[86px] xl:min-h-[96px] flex flex-col items-center justify-center text-center shadow-xs"
                       >
-                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          TOKEN
-                        </span>
-                        <div className="text-4xl lg:text-5xl font-black font-mono tracking-tight text-white my-1 drop-shadow-sm">
+                        <div className="text-[22px] xl:text-[28px] min-[1800px]:text-[32px] font-bold tabular-nums text-slate-900 leading-none">
                           {token}
                         </div>
-                        <span className="text-xs font-bold text-amber-400/90 bg-amber-500/10 px-3 py-0.5 rounded-full border border-amber-500/20 truncate max-w-full">
-                          {subtext}
-                        </span>
+                        <div className="mt-2 inline-flex items-center justify-center gap-1 text-[11px] xl:text-[12px] font-semibold uppercase text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full max-w-full">
+                          {getOrderIcon(order, 11)}
+                          <span className="truncate">{subtext}</span>
+                        </div>
                       </motion.div>
                     );
                   })}
@@ -611,96 +637,255 @@ export default function CustomerTvDisplayPage() {
         </section>
 
         {/* ============================================================ */}
-        {/* COLUMN 2: READY FOR PICKUP / PLEASE COLLECT                  */}
+        {/* RIGHT PANEL (62%): READY FOR PICKUP + LOCAL PHOTO SLIDESHOW  */}
         {/* ============================================================ */}
-        <section className="flex flex-col min-h-0 p-6 lg:p-8 bg-gradient-to-b from-emerald-950/20 via-slate-900/40 to-slate-950/80">
-          {/* Column Header */}
-          <div className="flex items-center justify-between pb-6 border-b border-emerald-900/40">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow-xl shadow-emerald-500/20 animate-pulse">
-                <FiCheckCircle size={26} />
+        <section className="flex flex-col min-h-0 p-4 xl:p-6 bg-white overflow-hidden">
+          {/* Panel Header */}
+          <div className="flex-none flex items-center justify-between pb-3.5 xl:pb-4 border-b border-slate-200 gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 xl:w-12 xl:h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white flex items-center justify-center shadow-sm shrink-0">
+                <FiCheckCircle size={24} />
               </div>
-              <div>
-                <h2 className="text-2xl lg:text-3xl font-black uppercase tracking-tight text-emerald-400 flex items-center gap-2">
-                  <span>READY FOR PICKUP</span>
+              <div className="min-w-0">
+                <h2 className="text-[20px] xl:text-[24px] font-bold uppercase text-emerald-800 leading-tight">
+                  READY FOR PICKUP
                 </h2>
-                <p className="text-xs font-bold text-emerald-200/60 uppercase tracking-widest mt-0.5">
+                <p className="text-[12px] xl:text-[13px] font-semibold text-slate-500 mt-0.5 truncate">
                   Please collect your order at the counter
                 </p>
               </div>
             </div>
 
-            <span className="px-4 py-1.5 rounded-2xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-black text-xl lg:text-2xl animate-pulse">
+            <span className="min-w-[48px] h-10 px-3 rounded-xl bg-emerald-600 text-white font-bold text-[20px] xl:text-[22px] tabular-nums flex items-center justify-center shadow-xs shrink-0">
               {readyOrders.length.toString().padStart(2, "0")}
             </span>
           </div>
 
-          {/* Tokens Grid */}
-          <div className="flex-1 overflow-y-auto pt-6 scrollbar-none">
-            {readyOrders.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-slate-600 space-y-3 py-16">
-                <FiCheckCircle size={54} className="opacity-40 text-emerald-600" />
-                <p className="text-lg font-black uppercase tracking-widest text-slate-500">
-                  No Orders Currently Ready
-                </p>
-                <p className="text-xs text-slate-600">Freshly prepared orders will flash here</p>
+          {/* Ready Content Area */}
+          {readyOrders.length === 0 ? (
+            /* NOTHING READY: Large photo slideshow fills Ready area with dark overlay & existing empty message */
+            <div className="flex-1 min-h-0 pt-4 flex flex-col">
+              <TvFoodSlideshow mode="hero">
+                <div className="flex flex-col items-center justify-center text-center px-6 max-w-xl">
+                  <div className="w-16 h-16 xl:w-20 xl:h-20 rounded-2xl bg-emerald-500/25 border border-emerald-300/40 backdrop-blur-xs text-emerald-300 flex items-center justify-center mb-4 shadow-lg">
+                    <FiCheckCircle size={38} />
+                  </div>
+                  <p className="text-[26px] xl:text-[34px] font-bold text-white leading-tight drop-shadow-sm">
+                    No Orders Currently Ready
+                  </p>
+                  <p className="text-[15px] xl:text-[18px] font-normal text-white/85 mt-2">
+                    Freshly prepared orders will flash here
+                  </p>
+                </div>
+              </TvFoodSlideshow>
+            </div>
+          ) : (
+            /* ORDERS READY: Large green gradient tiles take priority; slideshow shrinks to slim banner */
+            <div className="flex-1 min-h-0 flex flex-col pt-4 overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none pb-2">
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 xl:gap-4 items-start">
+                  <AnimatePresence>
+                    {readyOrders.map((order) => {
+                      const token = getOrderBadgeLabel(order);
+                      const subtext = getOrderSubtext(order);
+                      const isNewlyReady = !!newlyReadyIds[order._id];
+
+                      return (
+                        <motion.div
+                          layout
+                          initial={{ opacity: 0, scale: 0.92, y: 8 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.92 }}
+                          transition={{ duration: 0.24 }}
+                          key={order._id}
+                          className={`rounded-2xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 text-white px-4 py-5 xl:px-5 xl:py-7 flex flex-col items-center justify-center text-center border border-emerald-400/40 ${
+                            isNewlyReady ? "animate-tv-ready-glow" : "shadow-md"
+                          }`}
+                        >
+                          <div className="inline-flex items-center gap-1.5 text-[12px] xl:text-[13px] font-bold uppercase text-emerald-50 bg-white/15 px-3 py-0.5 rounded-full">
+                            <FiCheckCircle size={14} />
+                            <span>READY NOW</span>
+                          </div>
+
+                          {/* Giant 5-metre readable White Token Number */}
+                          <div className="text-[48px] xl:text-[60px] min-[1800px]:text-[72px] font-bold tabular-nums text-white my-2.5 leading-none drop-shadow-xs">
+                            {token}
+                          </div>
+
+                          <div className="inline-flex items-center justify-center gap-1.5 text-[13px] xl:text-[15px] font-semibold uppercase text-white bg-black/15 border border-white/20 px-3.5 py-1 rounded-full max-w-full">
+                            {getOrderIcon(order, 14)}
+                            <span className="truncate">{subtext}</span>
+                          </div>
+                        </motion.div>
+                      );
+                    })}
+                  </AnimatePresence>
+                </div>
               </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
-                <AnimatePresence>
-                  {readyOrders.map((order) => {
-                    const token = getOrderBadgeLabel(order);
-                    const subtext = getOrderSubtext(order);
 
-                    return (
-                      <motion.div
-                        layout
-                        initial={{ opacity: 0, scale: 0.7, y: 15 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.7 }}
-                        key={order._id}
-                        className="relative rounded-3xl border-2 border-emerald-500/80 bg-gradient-to-b from-emerald-950/80 to-slate-900 p-5 flex flex-col items-center justify-center shadow-2xl shadow-emerald-500/20 animate-pulse hover:scale-105 transition-transform"
-                      >
-                        {/* Glow indicator */}
-                        <div className="absolute top-2.5 right-2.5 flex items-center gap-1">
-                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
-                        </div>
-
-                        <span className="text-[10px] font-black uppercase tracking-widest text-emerald-300/80">
-                          READY NOW
-                        </span>
-                        
-                        {/* Giant Token Number */}
-                        <div className="text-5xl lg:text-6xl font-black font-mono tracking-tight text-emerald-400 my-1 drop-shadow-[0_0_15px_rgba(52,211,153,0.5)]">
-                          {token}
-                        </div>
-
-                        <span className="text-xs font-black uppercase tracking-wider text-slate-950 bg-emerald-400 px-3 py-0.5 rounded-full shadow-md truncate max-w-full">
-                          {subtext}
-                        </span>
-                      </motion.div>
-                    );
-                  })}
-                </AnimatePresence>
+              {/* Slim Food Photo Slideshow Banner */}
+              <div className="flex-none pt-3">
+                <TvFoodSlideshow mode="banner" />
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </section>
       </main>
 
       {/* ============================================================== */}
-      {/* 3. FOOTER BANNER (INSTRUCTIONS FOR WAITING CUSTOMERS)          */}
+      {/* 3. SLIM DARK FOOTER BAR WITH ICONS                             */}
       {/* ============================================================== */}
-      <footer className="flex-none bg-slate-900 border-t border-slate-800 px-8 py-3 text-center text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-amber-400">
-          <RiFireLine />
+      <footer className="flex-none bg-slate-900 text-slate-200 border-t border-slate-800 px-6 min-h-[44px] py-2 text-[12px] xl:text-[13px] font-semibold flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+        <div className="flex items-center gap-2 text-sky-300">
+          <RiFireFill size={15} className="shrink-0" />
           <span>Status updates in real-time as chefs prepare your meal</span>
         </div>
-        <div className="flex items-center gap-2 text-emerald-400">
-          <FiCheckCircle />
+        <div className="flex items-center gap-2 text-emerald-300">
+          <FiCheckCircle size={15} className="shrink-0" />
           <span>When your number appears in GREEN, kindly collect your tray at the pickup counter</span>
         </div>
       </footer>
     </div>
   );
 }
+
+// ====================================================================
+// ISOLATED LOCAL FOOD PHOTO SLIDESHOW (public/tv-images/)
+// - Soft fade every 6 seconds
+// - Memoized so it never slows down or reloads order data
+// - Graceful culinary icon background if folder is empty or image fails
+// ====================================================================
+interface TvFoodSlideshowProps {
+  mode: "hero" | "banner";
+  children?: React.ReactNode;
+}
+
+const TvFoodSlideshow = React.memo(function TvFoodSlideshow({
+  mode,
+  children,
+}: TvFoodSlideshowProps) {
+  const [images, setImages] = useState<string[]>([]);
+  const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
+  const [currentIndex, setCurrentIndex] = useState(0);
+
+  // Load local image list once from public/tv-images/
+  useEffect(() => {
+    let active = true;
+    fetch("/api/tv-images", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : { images: [] }))
+      .then((data) => {
+        if (!active) return;
+        const list = Array.isArray(data?.images)
+          ? data.images.filter((src: unknown): src is string => typeof src === "string" && src.startsWith("/tv-images/"))
+          : [];
+        setImages(list);
+      })
+      .catch(() => {
+        if (active) setImages([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const validImages = useMemo(
+    () => images.filter((src) => !failedUrls[src]),
+    [images, failedUrls]
+  );
+
+  // Soft fade timer every 6 seconds
+  useEffect(() => {
+    if (validImages.length <= 1) return;
+    const interval = setInterval(() => {
+      setCurrentIndex((prev) => (prev + 1) % validImages.length);
+    }, 6000);
+    return () => clearInterval(interval);
+  }, [validImages.length]);
+
+  const safeIndex = validImages.length > 0 ? currentIndex % validImages.length : 0;
+  const activeImage = validImages[safeIndex] || null;
+
+  // Gently preload next local image
+  useEffect(() => {
+    if (validImages.length <= 1) return;
+    const nextUrl = validImages[(safeIndex + 1) % validImages.length];
+    if (nextUrl && typeof window !== "undefined") {
+      const preload = new window.Image();
+      preload.src = nextUrl;
+    }
+  }, [validImages, safeIndex]);
+
+  const handleImageError = useCallback((src: string) => {
+    setFailedUrls((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+  }, []);
+
+  const isHero = mode === "hero";
+
+  return (
+    <div
+      className={`relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-[#3b1212] to-[#7c2d12] ${
+        isHero ? "flex-1 min-h-0 w-full" : "h-[84px] xl:h-[104px] w-full border border-slate-200 shadow-xs"
+      }`}
+    >
+      {/* Decorative Culinary Icon Background (shown when folder is empty or underneath fade) */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute -top-12 -right-12 w-56 h-56 rounded-full bg-[#e02424]/25 blur-2xl" />
+        <div className="absolute -bottom-14 -left-10 w-64 h-64 rounded-full bg-orange-500/20 blur-2xl" />
+        <div className="absolute inset-0 flex items-center justify-around opacity-[0.11] text-white">
+          <FaUtensils size={isHero ? 110 : 52} className="-rotate-12" />
+          <RiRestaurantLine size={isHero ? 130 : 58} />
+          <RiFireFill size={isHero ? 110 : 52} className="rotate-12" />
+          {!isHero && <FiShoppingBag size={48} className="-rotate-6" />}
+        </div>
+      </div>
+
+      {/* Local Photo Crossfade */}
+      <AnimatePresence mode="sync">
+        {activeImage && (
+          <motion.img
+            key={activeImage}
+            src={activeImage}
+            alt="Kitchen Showcase"
+            onError={() => handleImageError(activeImage)}
+            initial={{ opacity: 0, scale: 1.03 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 1.0, ease: "easeInOut" }}
+            className="absolute inset-0 w-full h-full object-cover"
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Contrast Overlay */}
+      <div
+        className={
+          isHero
+            ? "absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-900/55 to-slate-900/45 flex flex-col items-center justify-center p-6"
+            : "absolute inset-0 bg-gradient-to-r from-slate-950/35 via-transparent to-slate-950/35 flex items-end justify-center p-3"
+        }
+      >
+        {isHero ? children : null}
+
+        {/* Subtle Slide Indicators when multiple photos exist */}
+        {validImages.length > 1 && (
+          <div
+            className={
+              isHero
+                ? "absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5"
+                : "flex items-center gap-1.5"
+            }
+          >
+            {validImages.map((src, idx) => (
+              <span
+                key={src}
+                className={`h-1.5 rounded-full transition-all duration-500 ${
+                  idx === safeIndex ? "w-6 bg-white" : "w-1.5 bg-white/45"
+                }`}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});

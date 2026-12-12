@@ -44,11 +44,11 @@ const NavbarLiveClock = React.memo(function NavbarLiveClock() {
   }, []);
 
   return (
-    <div className="hidden lg:block text-right border-l border-gray-200 pl-4 py-0.5">
-      <div className="text-[11px] font-bold text-gray-800 leading-tight">
+    <div className="hidden lg:block text-right border-l border-slate-200 pl-4 py-0.5 shrink-0">
+      <div className="text-xs font-bold text-slate-800 leading-snug tabular-nums">
         {currentTime.split("\n")[0] || "Oct 3, 2026"}
       </div>
-      <div className="text-[10px] font-semibold text-gray-400 leading-tight">
+      <div className="text-xs font-medium text-slate-600 leading-tight tabular-nums">
         {currentTime.split("\n")[1] || "02:51 PM"}
       </div>
     </div>
@@ -195,24 +195,24 @@ export default function Navbar({ onToggleMobileMenu, sidebarCollapsed, onToggleS
   const displayRole = isAdmin ? "Admin" : isManager ? "Manager" : "Staff";
 
   return (
-    <header className="sticky top-0 w-full h-14 bg-white/95 backdrop-blur-md border-b border-gray-200/80 px-3 sm:px-5 flex items-center justify-between gap-2 shadow-2xs z-30 select-none">
+    <header className="sticky top-0 w-full min-h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 py-2 flex items-center justify-between gap-3 shadow-xs z-30 select-none shrink-0">
       {/* Left: Hamburger / Collapse Toggle + Active Outlet */}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+      <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
           onClick={onToggleMobileMenu}
-          className="lg:hidden text-gray-700 hover:text-gray-900 p-2 rounded-xl hover:bg-gray-100 active:scale-95 transition cursor-pointer shrink-0"
+          className="lg:hidden min-h-10 min-w-10 flex items-center justify-center text-slate-700 hover:text-slate-900 rounded-xl hover:bg-slate-100 active:scale-95 transition cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
           title="Toggle Navigation"
           aria-label="Toggle Navigation"
         >
-          <FiMenu size={19} />
+          <FiMenu size={20} />
         </button>
 
         {onToggleSidebarCollapse && (
           <button
             type="button"
             onClick={onToggleSidebarCollapse}
-            className="hidden lg:inline-flex text-gray-600 hover:text-gray-900 p-1.5 rounded-lg hover:bg-gray-100 active:scale-95 transition cursor-pointer shrink-0"
+            className="hidden lg:inline-flex min-h-10 min-w-10 items-center justify-center text-slate-600 hover:text-slate-900 rounded-xl hover:bg-slate-100 active:scale-95 transition cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
             title={sidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
             aria-label="Toggle Sidebar Width"
           >
@@ -227,47 +227,47 @@ export default function Navbar({ onToggleMobileMenu, sidebarCollapsed, onToggleS
                 setBranchOpen(!branchOpen);
               }
             }}
-            className={`flex items-center gap-2 sm:gap-2.5 group min-w-0 ${canSwitchBranches && branches.length > 0 ? "cursor-pointer" : "cursor-default"}`}
+            className={`flex items-center gap-3 group min-w-0 ${canSwitchBranches && branches.length > 0 ? "cursor-pointer" : "cursor-default"}`}
           >
             <div className="min-w-0">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-gray-400 leading-none mb-0.5 truncate">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 leading-tight">
                 {isAdmin ? "Active Outlet (Admin)" : isManager ? "Active Outlet (Manager)" : "Assigned Outlet"}
               </p>
-              <div className="flex items-center gap-1 min-w-0">
-                <h3 className={`text-xs sm:text-sm font-extrabold text-gray-900 truncate max-w-[140px] sm:max-w-[220px] transition ${canSwitchBranches && branches.length > 0 ? "group-hover:text-[#e02424]" : ""}`}>
+              <div className="flex items-center gap-1.5 min-w-0 mt-0.5">
+                <h3 className={`text-sm font-bold text-slate-900 leading-snug break-words transition ${canSwitchBranches && branches.length > 0 ? "group-hover:text-[#e02424]" : ""}`}>
                   {activeBranch?.branchName || "Main Outlet"}
                 </h3>
                 {canSwitchBranches && (
                   <FiChevronDown
-                    size={13}
-                    className={`text-gray-500 shrink-0 transition-transform ${
+                    size={15}
+                    className={`text-slate-600 shrink-0 transition-transform ${
                       branchOpen ? "rotate-180" : ""
                     }`}
                   />
                 )}
                 {isStaffLocked && (
-                  <span className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
-                    <FiLock size={9} /> Assigned
+                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                    <FiLock size={11} /> Assigned
                   </span>
                 )}
               </div>
             </div>
 
             {/* Online Status Pill */}
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 shrink-0 whitespace-nowrap">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0 whitespace-nowrap">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse" />
               Online
             </span>
           </div>
 
           {/* Branch Dropdown for Admins and Managers */}
           {branchOpen && canSwitchBranches && (
-            <div className="absolute left-0 top-full mt-2 w-80 bg-white rounded-2xl border border-gray-200 shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95">
-              <div className="flex items-center justify-between px-2 py-1 mb-1">
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+            <div className="absolute left-0 top-full mt-2 w-80 bg-white rounded-2xl border border-slate-200 shadow-xl p-3 z-50 animate-in fade-in zoom-in-95">
+              <div className="flex items-center justify-between px-2 py-1.5 mb-1">
+                <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">
                   Switch Outlet / Branch
                 </p>
-                <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded ${isAdmin ? "bg-red-50 text-red-600" : "bg-blue-50 text-blue-600"}`}>
+                <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${isAdmin ? "bg-red-50 text-[#e02424]" : "bg-blue-50 text-blue-700"}`}>
                   {isAdmin ? "Admin Access" : "Manager Access"}
                 </span>
               </div>
@@ -287,25 +287,25 @@ export default function Navbar({ onToggleMobileMenu, sidebarCollapsed, onToggleS
                     localStorage.setItem("pos_selected_branch", "ALL");
                     window.dispatchEvent(new CustomEvent("pos_branch_changed", { detail: allOption }));
                   }}
-                  className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left text-xs font-bold transition ${
+                  className={`w-full min-h-10 flex items-center justify-between p-3 rounded-xl text-left text-xs font-bold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] ${
                     activeBranch?._id === "ALL"
-                      ? "bg-red-50 text-[#e02424]"
-                      : "text-gray-700 hover:bg-gray-50"
+                      ? "bg-[#fdf2f2] text-[#e02424]"
+                      : "text-slate-800 hover:bg-slate-50"
                   }`}
                 >
-                  <div className="flex items-center gap-2">
-                    <FiLayers className="text-gray-500 shrink-0" size={14} />
+                  <div className="flex items-center gap-2.5">
+                    <FiLayers className="text-slate-600 shrink-0" size={16} />
                     <div>
-                      <p className="font-extrabold">All Outlets</p>
-                      <p className="text-[10px] font-medium text-gray-400">
+                      <p className="font-bold">All Outlets</p>
+                      <p className="text-xs font-normal text-slate-600">
                         Consolidated data across all branches
                       </p>
                     </div>
                   </div>
-                  {activeBranch?._id === "ALL" && <FiCheck className="text-[#e02424] shrink-0" />}
+                  {activeBranch?._id === "ALL" && <FiCheck className="text-[#e02424] shrink-0" size={16} />}
                 </button>
 
-                <div className="border-t border-gray-100 my-1" />
+                <div className="border-t border-slate-100 my-1" />
 
                 {branches.map((b) => {
                   const isCurrent = activeBranch?._id === b._id;
@@ -319,19 +319,19 @@ export default function Navbar({ onToggleMobileMenu, sidebarCollapsed, onToggleS
                         localStorage.setItem("pos_selected_branch", b._id);
                         window.dispatchEvent(new CustomEvent("pos_branch_changed", { detail: b }));
                       }}
-                      className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left text-xs font-bold transition ${
+                      className={`w-full min-h-10 flex items-center justify-between p-3 rounded-xl text-left text-xs font-bold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] ${
                         isCurrent
-                          ? "bg-red-50 text-[#e02424]"
-                          : "text-gray-700 hover:bg-gray-50"
+                          ? "bg-[#fdf2f2] text-[#e02424]"
+                          : "text-slate-800 hover:bg-slate-50"
                       }`}
                     >
                       <div className="min-w-0">
-                        <p className="truncate">{b.branchName}</p>
-                        <p className="text-[10px] font-medium text-gray-400">
+                        <p className="leading-snug break-words">{b.branchName}</p>
+                        <p className="text-xs font-medium text-slate-600">
                           {b.branchCode}
                         </p>
                       </div>
-                      {isCurrent && <FiCheck className="text-[#e02424] shrink-0" />}
+                      {isCurrent && <FiCheck className="text-[#e02424] shrink-0" size={16} />}
                     </button>
                   );
                 })}
@@ -342,15 +342,15 @@ export default function Navbar({ onToggleMobileMenu, sidebarCollapsed, onToggleS
       </div>
 
       {/* Right: Admin Console Switch + Search (XL+) + Bell + Date/Time + Avatar */}
-      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         {/* Admin Console Switcher - Visible only to Admin users */}
         {isAdmin && (
           <Link
             href="/admin-dashboard"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-[11px] font-bold transition shadow-xs border border-slate-700 active:scale-95 shrink-0 whitespace-nowrap"
+            className="inline-flex items-center gap-2 min-h-10 px-3 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-bold transition shadow-xs border border-slate-700 active:scale-95 shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
             title="Open Admin Management Console"
           >
-            <RiShieldCheckLine className="text-red-400 shrink-0" size={14} />
+            <RiShieldCheckLine className="text-red-400 shrink-0" size={16} />
             <span className="hidden md:inline">Admin Console</span>
             <span className="md:hidden">Admin</span>
           </Link>
@@ -359,24 +359,24 @@ export default function Navbar({ onToggleMobileMenu, sidebarCollapsed, onToggleS
         {/* Search Input (only shown on XL+ screens so small screens never crowd) */}
         <div className="relative hidden xl:block">
           <FiSearch
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-            size={13}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+            size={14}
           />
           <input
             type="text"
             placeholder="Search anything..."
-            className="w-44 pl-8 pr-3 py-1.5 bg-gray-100/80 hover:bg-gray-100 focus:bg-white text-xs text-gray-800 placeholder-gray-400 rounded-xl border border-transparent focus:border-gray-300 focus:outline-hidden transition"
+            className="w-48 min-h-10 pl-9 pr-3 py-2 bg-slate-100 hover:bg-slate-200/60 focus:bg-white text-xs text-slate-800 placeholder-slate-500 rounded-xl border border-slate-200/80 focus:border-[#e02424] focus:outline-none focus:ring-2 focus:ring-[#e02424]/20 transition"
           />
         </div>
 
         {/* Notification Bell */}
         <button
           type="button"
-          className="relative p-1.5 rounded-xl text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition cursor-pointer shrink-0"
+          className="relative min-h-10 min-w-10 flex items-center justify-center rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
           title="Notifications"
         >
-          <FiBell size={17} />
-          <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-[#e02424] text-white text-[9px] font-black rounded-full flex items-center justify-center border-2 border-white leading-none">
+          <FiBell size={18} />
+          <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 bg-[#e02424] text-white text-xs font-bold rounded-full flex items-center justify-center border-2 border-white leading-none">
             3
           </span>
         </button>
@@ -385,13 +385,13 @@ export default function Navbar({ onToggleMobileMenu, sidebarCollapsed, onToggleS
         <NavbarLiveClock />
 
         {/* User Avatar Circle with Role Badge */}
-        <div className="flex items-center gap-2 pl-2 border-l border-gray-200 shrink-0">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-900 border border-slate-700 text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
+        <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200 shrink-0">
+          <div className="w-9 h-9 rounded-full bg-slate-900 border border-slate-700 text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
             {userInitial}
           </div>
           <div className="hidden sm:block text-left">
-            <p className="text-xs font-bold text-gray-900 leading-tight truncate max-w-[95px]">{displayName}</p>
-            <p className={`text-[9px] font-extrabold uppercase tracking-wider leading-tight ${isAdmin ? "text-red-600" : isManager ? "text-amber-600" : "text-slate-500"}`}>
+            <p className="text-xs font-bold text-slate-900 leading-snug">{displayName}</p>
+            <p className={`text-xs font-bold uppercase tracking-wide leading-tight ${isAdmin ? "text-[#e02424]" : isManager ? "text-amber-700" : "text-slate-600"}`}>
               {displayRole}
             </p>
           </div>

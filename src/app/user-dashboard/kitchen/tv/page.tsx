@@ -19,9 +19,10 @@ import {
   FiChevronRight,
   FiChevronDown,
   FiInfo,
+  FiShoppingBag,
 } from "react-icons/fi";
 import Link from "next/link";
-import { RiFireLine, RiRestaurantLine } from "react-icons/ri";
+import { RiFireFill, RiFireLine, RiRestaurantLine } from "react-icons/ri";
 import { MdMeetingRoom, MdRoomService } from "react-icons/md";
 import { FaUtensils, FaBell, FaCheckDouble, FaBullhorn } from "react-icons/fa6";
 import api from "../../../services/api";
@@ -436,122 +437,119 @@ export default function KitchenTvDisplayPage() {
   );
 
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden bg-slate-950 text-slate-100 font-sans select-none">
+    <div className="flex flex-col h-screen w-screen overflow-hidden bg-slate-100 text-slate-900 font-sans select-none">
       {/* ============================================================== */}
-      {/* 1. PROFESSIONAL TV HEADER                                     */}
+      {/* 1. SLIM BRAND RED-TO-ORANGE GRADIENT HEADER (64px)             */}
       {/* ============================================================== */}
-      <header className="flex-none bg-slate-900 border-b border-slate-800 px-6 py-3.5 shadow-2xl z-30">
-        <div className="flex items-center justify-between gap-4">
-          {/* Left: Branding & Branch & Live Connection Badge */}
-          <div className="flex items-center gap-5">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-600 to-amber-600 flex items-center justify-center text-white shadow-lg shadow-rose-600/30">
-                <FaUtensils size={22} />
-              </div>
-              <div>
-                <h1 className="text-2xl font-black tracking-tight text-white flex items-center gap-2">
-                  KITCHEN DISPLAY
-                </h1>
-                <div className="flex items-center gap-2 mt-0.5">
-                  <div className="relative" data-branch-dropdown>
-                    <button
-                      type="button"
-                      onClick={() => setBranchDropdownOpen(!branchDropdownOpen)}
-                      className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-widest text-amber-400 hover:text-amber-300 transition cursor-pointer bg-slate-800/80 px-2.5 py-0.5 rounded-lg border border-slate-700"
-                    >
-                      <span>{selectedBranchId === "ALL" ? "ALL OUTLETS" : branch?.branchName || "OUTLET"}</span>
-                      <FiChevronDown size={11} className={branchDropdownOpen ? "rotate-180" : ""} />
-                    </button>
-                    {branchDropdownOpen && (
-                      <div className="absolute left-0 top-full mt-2 w-56 bg-slate-950 border border-slate-700 rounded-2xl p-2 shadow-2xl z-50">
-                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-3 py-1.5">
-                          Switch Display Outlet
-                        </p>
+      <header className="flex-none bg-gradient-to-r from-[#9b1c1c] via-[#e02424] to-[#ea580c] text-white px-5 xl:px-6 shadow-md z-30">
+        <div className="h-[64px] flex items-center justify-between gap-4">
+          {/* Left: White Logo, Title & Outlet Switcher */}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-white text-[#e02424] flex items-center justify-center shadow-sm shrink-0">
+              <FaUtensils size={16} />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-[18px] font-bold text-white leading-tight whitespace-nowrap tracking-tight">
+                KITCHEN DISPLAY
+              </h1>
+              <div className="flex items-center gap-2 mt-0.5">
+                <div className="relative" data-branch-dropdown>
+                  <button
+                    type="button"
+                    onClick={() => setBranchDropdownOpen(!branchDropdownOpen)}
+                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase text-white bg-white/15 hover:bg-white/25 px-2 py-0.5 rounded-md border border-white/25 transition cursor-pointer"
+                  >
+                    <span className="max-w-[180px] truncate">
+                      {selectedBranchId === "ALL" ? "ALL OUTLETS" : branch?.branchName || "OUTLET"}
+                    </span>
+                    <FiChevronDown size={12} className={branchDropdownOpen ? "rotate-180 transition-transform" : "transition-transform"} />
+                  </button>
+                  {branchDropdownOpen && (
+                    <div className="absolute left-0 top-full mt-2 w-60 bg-white border border-slate-200 rounded-xl p-1.5 shadow-xl z-50 text-slate-900">
+                      <p className="text-[12px] font-semibold text-slate-500 uppercase px-2.5 py-1.5">
+                        Switch Display Outlet
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedBranchId("ALL");
+                          setBranch(null);
+                          localStorage.setItem("pos_selected_branch", "ALL");
+                          setBranchDropdownOpen(false);
+                          fetchKitchenOrders("ALL");
+                        }}
+                        className={`w-full text-left px-3 py-2 rounded-lg text-[13px] font-semibold transition flex items-center justify-between cursor-pointer ${
+                          selectedBranchId === "ALL" ? "bg-[#fdf2f2] text-[#e02424]" : "text-slate-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        <span>All Outlets</span>
+                        {selectedBranchId === "ALL" && <FiCheck size={14} />}
+                      </button>
+                      {branches.map((b) => (
                         <button
+                          key={b._id}
                           type="button"
                           onClick={() => {
-                            setSelectedBranchId("ALL");
-                            setBranch(null);
-                            localStorage.setItem("pos_selected_branch", "ALL");
+                            setSelectedBranchId(b._id);
+                            setBranch(b);
+                            localStorage.setItem("pos_selected_branch", b._id);
                             setBranchDropdownOpen(false);
-                            fetchKitchenOrders("ALL");
+                            fetchKitchenOrders(b._id);
                           }}
-                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-between ${
-                            selectedBranchId === "ALL" ? "bg-rose-600 text-white" : "text-gray-300 hover:bg-white/10"
+                          className={`w-full text-left px-3 py-2 rounded-lg text-[13px] font-semibold transition flex items-center justify-between cursor-pointer ${
+                            selectedBranchId === b._id ? "bg-[#fdf2f2] text-[#e02424]" : "text-slate-700 hover:bg-slate-100"
                           }`}
                         >
-                          <span>All Outlets</span>
-                          {selectedBranchId === "ALL" && <FiCheck size={14} />}
+                          <span className="truncate">{b.branchName}</span>
+                          {selectedBranchId === b._id && <FiCheck size={14} />}
                         </button>
-                        {branches.map((b) => (
-                          <button
-                            key={b._id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedBranchId(b._id);
-                              setBranch(b);
-                              localStorage.setItem("pos_selected_branch", b._id);
-                              setBranchDropdownOpen(false);
-                              fetchKitchenOrders(b._id);
-                            }}
-                            className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-between ${
-                              selectedBranchId === b._id ? "bg-rose-600 text-white" : "text-gray-300 hover:bg-white/10"
-                            }`}
-                          >
-                            <span className="truncate">{b.branchName}</span>
-                            {selectedBranchId === b._id && <FiCheck size={14} />}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <span className="text-slate-600">•</span>
-                  {/* Socket Status Indicator */}
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black tracking-wider uppercase ${
-                      isConnected
-                        ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                        : "bg-rose-500/10 text-rose-400 border border-rose-500/20 animate-pulse"
-                    }`}
-                  >
-                    {isConnected ? (
-                      <>
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                        LIVE
-                      </>
-                    ) : (
-                      <>
-                        <span className="w-2 h-2 rounded-full bg-rose-400"></span>
-                        RECONNECTING
-                      </>
-                    )}
-                  </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
+
+                <span className="text-white/40">•</span>
+
+                {/* Socket Status Indicator */}
+                <span
+                  className={`inline-flex items-center gap-1.5 text-[11px] font-bold uppercase px-2 py-0.5 rounded-full border ${
+                    isConnected
+                      ? "bg-emerald-500/25 text-white border-emerald-200/40"
+                      : "bg-slate-950/35 text-amber-100 border-white/25"
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isConnected ? "bg-emerald-300" : "bg-amber-300"
+                    }`}
+                  />
+                  {isConnected ? "LIVE" : "RECONNECTING"}
+                </span>
               </div>
             </div>
           </div>
 
-          {/* Center: Live Date & Time with Seconds */}
-          <div className="flex flex-col items-center">
-            <div className="text-3xl font-black font-mono tracking-tight text-slate-100">
+          {/* Center: Crisp White Live Clock & Date */}
+          <div className="flex flex-col items-center shrink-0">
+            <div className="text-[22px] xl:text-[26px] font-bold tabular-nums text-white leading-none">
               {timeFormatted}
             </div>
-            <div className="text-xs font-bold uppercase tracking-widest text-slate-400 mt-0.5">
+            <div className="text-[11px] font-semibold text-white/85 mt-1">
               {dateFormatted}
             </div>
           </div>
 
-          {/* Right: Counts & Controls */}
-          <div className="flex items-center gap-4">
+          {/* Right: Compact Status Counts & Small Header Controls */}
+          <div className="flex items-center gap-1.5 shrink-0">
             {/* Quick Metrics Pills */}
-            <div className="hidden lg:flex items-center gap-2 bg-slate-950/70 p-1.5 rounded-2xl border border-slate-800">
-              <span className="px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/20">
+            <div className="hidden xl:flex items-center gap-1.5 mr-1">
+              <span className="h-8 px-2.5 rounded-lg inline-flex items-center text-[12px] font-bold uppercase bg-amber-400/25 text-white border border-amber-200/40 tabular-nums">
                 NEW: {newOrders.length.toString().padStart(2, "0")}
               </span>
-              <span className="px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider bg-blue-500/10 text-blue-400 border border-blue-500/20">
+              <span className="h-8 px-2.5 rounded-lg inline-flex items-center text-[12px] font-bold uppercase bg-sky-400/25 text-white border border-sky-200/40 tabular-nums">
                 PREP: {prepOrders.length.toString().padStart(2, "0")}
               </span>
-              <span className="px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span className="h-8 px-2.5 rounded-lg inline-flex items-center text-[12px] font-bold uppercase bg-emerald-400/25 text-white border border-emerald-200/40 tabular-nums">
                 READY: {readyOrders.length.toString().padStart(2, "0")}
               </span>
             </div>
@@ -562,41 +560,41 @@ export default function KitchenTvDisplayPage() {
                 initAudioContext();
                 setIsSoundMuted((m) => !m);
               }}
-              className={`p-3 rounded-2xl border transition-all active:scale-95 flex items-center justify-center ${
+              className={`h-8 w-8 rounded-lg border transition flex items-center justify-center cursor-pointer ${
                 isSoundMuted
-                  ? "bg-slate-800 border-slate-700 text-slate-400 hover:text-white"
-                  : "bg-amber-500/10 border-amber-500/30 text-amber-400 shadow-md shadow-amber-500/10"
+                  ? "bg-black/15 border-white/20 text-white/70 hover:bg-white/15"
+                  : "bg-white/20 border-white/30 text-white hover:bg-white/30"
               }`}
               title={isSoundMuted ? "Unmute Sound" : "Mute Sound"}
             >
-              {isSoundMuted ? <FiVolumeX size={20} /> : <FiVolume2 size={20} />}
+              {isSoundMuted ? <FiVolumeX size={15} /> : <FiVolume2 size={15} />}
             </button>
 
             {/* Manual Sync / Refresh Button */}
             <button
               onClick={() => fetchKitchenOrders()}
-              className="p-3 rounded-2xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition-all active:scale-95 flex items-center justify-center"
+              className="h-8 w-8 rounded-lg border border-white/25 bg-white/15 hover:bg-white/25 text-white transition flex items-center justify-center cursor-pointer"
               title="Refresh Orders"
             >
-              <FiRefreshCw size={20} className={loading ? "animate-spin" : ""} />
+              <FiRefreshCw size={15} className={loading ? "animate-spin" : ""} />
             </button>
 
             {/* Customer Display Link */}
             <Link
               href="/user-dashboard/kitchen/customer-tv"
-              className="px-4 py-3 rounded-2xl border border-emerald-500/30 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 font-black text-xs uppercase tracking-widest transition-all active:scale-95 flex items-center gap-2 shadow-lg shadow-emerald-600/10 cursor-pointer"
+              className="h-8 px-2.5 rounded-lg border border-white/25 bg-white/15 hover:bg-white/25 text-white font-semibold text-[12px] transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               title="Open Customer Order Status Display"
             >
-              <FaBullhorn size={16} />
+              <FaBullhorn size={12} />
               <span>CUSTOMER TV 📢</span>
             </Link>
 
             {/* Fullscreen Button */}
             <button
               onClick={toggleFullscreen}
-              className="px-4 py-3 rounded-2xl border border-rose-500/30 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 font-black text-xs uppercase tracking-widest transition-all active:scale-95 flex items-center gap-2 shadow-lg shadow-rose-600/10"
+              className="h-8 px-2.5 rounded-lg border border-white/25 bg-white/15 hover:bg-white/25 text-white font-semibold text-[12px] transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              {isFullscreen ? <FiMinimize size={18} /> : <FiMaximize size={18} />}
+              {isFullscreen ? <FiMinimize size={13} /> : <FiMaximize size={13} />}
               <span>{isFullscreen ? "EXIT TV" : "FULLSCREEN"}</span>
             </button>
           </div>
@@ -606,18 +604,18 @@ export default function KitchenTvDisplayPage() {
         <AnimatePresence>
           {recentNotification && (
             <motion.div
-              initial={{ opacity: 0, y: -20 }}
+              initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="mt-3 bg-gradient-to-r from-amber-600 to-rose-600 text-white px-5 py-2.5 rounded-2xl font-black text-sm uppercase tracking-wider flex items-center justify-between shadow-xl"
+              exit={{ opacity: 0, y: -10 }}
+              className="mb-2.5 bg-slate-900/90 text-white px-4 py-2 rounded-xl font-semibold text-[14px] flex items-center justify-between border border-white/15"
             >
-              <div className="flex items-center gap-3">
-                <FaBell className="animate-bounce" size={18} />
+              <div className="flex items-center gap-2">
+                <FaBell size={14} className="text-amber-300" />
                 <span>{recentNotification}</span>
               </div>
               <button
                 onClick={() => setRecentNotification(null)}
-                className="text-xs uppercase bg-black/20 hover:bg-black/30 px-3 py-1 rounded-xl"
+                className="text-[12px] font-semibold uppercase bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-lg cursor-pointer"
               >
                 Dismiss
               </button>
@@ -627,22 +625,26 @@ export default function KitchenTvDisplayPage() {
       </header>
 
       {/* ============================================================== */}
-      {/* 2. THREE-COLUMN KDS BOARD                                      */}
+      {/* 2. THREE-COLUMN KDS BOARD (Speed & Clarity, No Photos)         */}
       {/* ============================================================== */}
-      <main className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-5 p-5 overflow-hidden">
+      <main className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-3 gap-4 p-4 overflow-hidden">
         {/* ---------------- COLUMN 1: NEW ORDERS ---------------- */}
         <KdsColumn
           title="NEW ORDERS"
           count={newOrders.length}
-          badgeBg="bg-amber-500"
-          headerBg="bg-amber-950/20 border-amber-500/30 text-amber-300"
+          headerBg="bg-amber-500"
+          cardTopBorder="border-t-amber-500"
+          qtySquareClass="bg-amber-100 text-amber-900 border-amber-200"
+          emptyIconBg="bg-amber-100/80 text-amber-600 border-amber-200"
+          columnIcon={<FaBell size={18} />}
+          emptyIcon={<FaBell size={32} />}
           orders={newOrders}
           currentTime={currentTime}
           emptyText="No new orders in queue"
           actionInProgress={actionInProgress}
           onAction={(order) => handleAdvanceStatus(order, "PREPARING")}
           actionLabel="START PREPARING"
-          actionColor="bg-amber-500 hover:bg-amber-400 text-slate-950"
+          actionColor="bg-amber-500 hover:bg-amber-600 text-white"
           columnType="NEW"
         />
 
@@ -650,15 +652,19 @@ export default function KitchenTvDisplayPage() {
         <KdsColumn
           title="PREPARING"
           count={prepOrders.length}
-          badgeBg="bg-blue-500"
-          headerBg="bg-blue-950/20 border-blue-500/30 text-blue-300"
+          headerBg="bg-blue-600"
+          cardTopBorder="border-t-blue-600"
+          qtySquareClass="bg-blue-100 text-blue-900 border-blue-200"
+          emptyIconBg="bg-blue-100/80 text-blue-600 border-blue-200"
+          columnIcon={<RiFireFill size={20} />}
+          emptyIcon={<RiFireFill size={34} />}
           orders={prepOrders}
           currentTime={currentTime}
           emptyText="No orders currently preparing"
           actionInProgress={actionInProgress}
           onAction={(order) => handleAdvanceStatus(order, "READY")}
           actionLabel="MARK READY"
-          actionColor="bg-emerald-500 hover:bg-emerald-400 text-slate-950"
+          actionColor="bg-blue-600 hover:bg-blue-700 text-white"
           columnType="PREPARING"
         />
 
@@ -666,15 +672,19 @@ export default function KitchenTvDisplayPage() {
         <KdsColumn
           title="READY FOR PICKUP"
           count={readyOrders.length}
-          badgeBg="bg-emerald-500"
-          headerBg="bg-emerald-950/20 border-emerald-500/30 text-emerald-300"
+          headerBg="bg-emerald-600"
+          cardTopBorder="border-t-emerald-600"
+          qtySquareClass="bg-emerald-100 text-emerald-900 border-emerald-200"
+          emptyIconBg="bg-emerald-100/80 text-emerald-600 border-emerald-200"
+          columnIcon={<FiCheckCircle size={20} />}
+          emptyIcon={<FiCheckCircle size={34} />}
           orders={readyOrders}
           currentTime={currentTime}
           emptyText="No orders ready"
           actionInProgress={actionInProgress}
           onAction={(order) => handleAdvanceStatus(order, "SERVED")}
           actionLabel="SERVED / DONE"
-          actionColor="bg-purple-600 hover:bg-purple-500 text-white"
+          actionColor="bg-emerald-600 hover:bg-emerald-700 text-white"
           columnType="READY"
         />
       </main>
@@ -688,8 +698,12 @@ export default function KitchenTvDisplayPage() {
 interface KdsColumnProps {
   title: string;
   count: number;
-  badgeBg: string;
   headerBg: string;
+  cardTopBorder: string;
+  qtySquareClass: string;
+  emptyIconBg: string;
+  columnIcon: React.ReactNode;
+  emptyIcon: React.ReactNode;
   orders: KdsOrder[];
   currentTime: number;
   emptyText: string;
@@ -703,8 +717,12 @@ interface KdsColumnProps {
 function KdsColumn({
   title,
   count,
-  badgeBg,
   headerBg,
+  cardTopBorder,
+  qtySquareClass,
+  emptyIconBg,
+  columnIcon,
+  emptyIcon,
   orders,
   currentTime,
   emptyText,
@@ -715,43 +733,50 @@ function KdsColumn({
   columnType,
 }: KdsColumnProps) {
   return (
-    <section className="flex flex-col h-full bg-slate-900/60 rounded-3xl border border-slate-800/80 overflow-hidden shadow-xl">
-      {/* Column Fixed Header */}
-      <div
-        className={`flex-none px-6 py-4 border-b flex items-center justify-between ${headerBg}`}
-      >
-        <div className="flex items-center gap-3">
-          <h2 className="text-xl font-black tracking-tight">{title}</h2>
+    <section className="flex flex-col h-full min-h-0 bg-slate-200/55 rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+      {/* Solid Colored Column Header with Icon & Large Count */}
+      <div className={`flex-none h-[56px] px-4 ${headerBg} text-white flex items-center justify-between gap-2 shadow-xs`}>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+            {columnIcon}
+          </div>
+          <h2 className="text-[16px] xl:text-[17px] font-bold uppercase tracking-tight truncate">
+            {title}
+          </h2>
         </div>
-        <span
-          className={`w-9 h-9 rounded-2xl flex items-center justify-center font-black text-base text-slate-950 shadow-md ${badgeBg}`}
-        >
+        <span className="min-w-[44px] h-9 px-2.5 rounded-xl bg-white/20 border border-white/25 flex items-center justify-center font-bold text-[20px] xl:text-[22px] tabular-nums shrink-0">
           {count.toString().padStart(2, "0")}
         </span>
       </div>
 
-      {/* Scrollable Cards Container */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-slate-900">
+      {/* Scrollable Cards Container (2 per row at 1920px, 1 on smaller screens) */}
+      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-3">
         {orders.length === 0 ? (
-          <div className="h-full min-h-[300px] flex flex-col items-center justify-center text-slate-600 border-2 border-dashed border-slate-800/60 rounded-2xl p-8 text-center">
-            <RiRestaurantLine size={48} className="mb-3 opacity-30 text-slate-500" />
-            <p className="font-black text-sm uppercase tracking-widest text-slate-500">
+          <div className="h-full flex flex-col items-center justify-center text-center px-6 py-12">
+            <div className={`w-16 h-16 rounded-2xl border flex items-center justify-center mb-3 shadow-xs ${emptyIconBg}`}>
+              {emptyIcon}
+            </div>
+            <p className="font-semibold text-[15px] text-slate-600">
               {emptyText}
             </p>
           </div>
         ) : (
-          orders.map((order) => (
-            <KdsOrderCard
-              key={order._id}
-              order={order}
-              currentTime={currentTime}
-              columnType={columnType}
-              actionInProgress={actionInProgress === order._id}
-              onAction={() => onAction(order)}
-              actionLabel={actionLabel}
-              actionColor={actionColor}
-            />
-          ))
+          <div className="grid grid-cols-1 min-[1900px]:grid-cols-2 gap-3 items-start">
+            {orders.map((order) => (
+              <KdsOrderCard
+                key={order._id}
+                order={order}
+                currentTime={currentTime}
+                columnType={columnType}
+                cardTopBorder={cardTopBorder}
+                qtySquareClass={qtySquareClass}
+                actionInProgress={actionInProgress === order._id}
+                onAction={() => onAction(order)}
+                actionLabel={actionLabel}
+                actionColor={actionColor}
+              />
+            ))}
+          </div>
         )}
       </div>
     </section>
@@ -759,12 +784,14 @@ function KdsColumn({
 }
 
 // ====================================================================
-// LARGE-TYPOGRAPHY HIGH-CONTRAST ORDER CARD
+// PREMIUM CHEF ORDER CARD (Fast Scanning, Clear Hierarchy)
 // ====================================================================
 interface KdsOrderCardProps {
   order: KdsOrder;
   currentTime: number;
   columnType: KitchenStatus;
+  cardTopBorder: string;
+  qtySquareClass: string;
   actionInProgress: boolean;
   onAction: () => void;
   actionLabel: string;
@@ -775,6 +802,8 @@ function KdsOrderCard({
   order,
   currentTime,
   columnType,
+  cardTopBorder,
+  qtySquareClass,
   actionInProgress,
   onAction,
   actionLabel,
@@ -806,172 +835,167 @@ function KdsOrderCard({
   const isDelayed = elapsedMinutes >= 15;
   const isWarning = elapsedMinutes >= 10 && !isDelayed;
 
-  // Resolve Location Label
-  const locationLabel = useMemo(() => {
+  // Resolve Location Label & Icon Kind
+  const locationInfo = useMemo(() => {
     if (order.orderType === "TAKEAWAY") {
-      return "TAKEAWAY";
+      return { label: "TAKEAWAY", kind: "bag" as const };
     }
     if (order.orderType === "DELIVERY") {
-      return "DELIVERY";
+      return { label: "DELIVERY", kind: "bag" as const };
     }
     if (order.roomNumber) {
-      return `ROOM ${order.roomNumber}`;
+      return { label: `ROOM ${order.roomNumber}`, kind: "room" as const };
     }
     if (order.orderType === "ROOM SERVICE" || order.orderType === "ROOM-SERVICE") {
-      return `ROOM ${order.roomNumber || "SRV"}`;
+      return { label: `ROOM ${order.roomNumber || "SRV"}`, kind: "room" as const };
     }
     if (order.tableId) {
       if (typeof order.tableId === "object" && order.tableId.tableNumber && order.tableId.tableNumber !== "NA") {
-        return `TABLE T${order.tableId.tableNumber}`;
+        return { label: `TABLE T${order.tableId.tableNumber}`, kind: "table" as const };
       }
       if (typeof order.tableId === "string") {
-        return `TABLE ${order.tableId.slice(-4).toUpperCase()}`;
+        return { label: `TABLE ${order.tableId.slice(-4).toUpperCase()}`, kind: "table" as const };
       }
     }
-    return "TABLE DINE-IN";
+    return { label: "TABLE DINE-IN", kind: "table" as const };
   }, [order.roomNumber, order.orderType, order.tableId]);
 
-  // Order Type Badge Style
-  const typeBadgeStyle = useMemo(() => {
-    switch (order.orderType) {
-      case "ROOM SERVICE":
-      case "ROOM-SERVICE":
-        return "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
-      case "TAKEAWAY":
-        return "bg-amber-500/20 text-amber-300 border-amber-500/40";
-      case "DELIVERY":
-        return "bg-purple-500/20 text-purple-300 border-purple-500/40";
-      default:
-        return "bg-sky-500/20 text-sky-300 border-sky-500/40";
-    }
-  }, [order.orderType]);
+  const orderTypeText = (order.orderType || "DINE-IN").trim();
+  const hasDistinctOrderType =
+    locationInfo.label.trim().toUpperCase() !== orderTypeText.toUpperCase();
+  const timerLabel =
+    columnType === "PREPARING"
+      ? "PREP TIME"
+      : columnType === "READY"
+      ? "READY TIME"
+      : "WAITING";
 
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.9 }}
-      transition={{ duration: 0.2 }}
-      className={`relative rounded-3xl bg-slate-900 border-2 transition-all p-5 shadow-2xl flex flex-col justify-between ${
-        isDelayed
-          ? "border-rose-500/80 shadow-rose-950/40"
-          : isWarning
-          ? "border-amber-500/60 shadow-amber-950/30"
-          : "border-slate-800 hover:border-slate-700"
-      }`}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.97 }}
+      transition={{ duration: 0.16 }}
+      className={`rounded-xl bg-white border border-t-[4px] ${cardTopBorder} ${
+        isDelayed ? "border-red-200" : "border-slate-200"
+      } p-4 flex flex-col shadow-xs`}
     >
-      {/* Card Top: Order Number + Order Type Badge */}
-      <div>
-        <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-3xl font-black tracking-tight text-white">
-                {order.orderNumber || `#${order._id.slice(-4).toUpperCase()}`}
-              </span>
-            </div>
-            <div className="text-xl font-black text-amber-400 tracking-tight mt-0.5">
-              {locationLabel}
-            </div>
+      {/* Header: Large Token + Order Type (Left) | Timer Pill + Delayed Pill (Right) */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-[24px] font-bold text-slate-900 leading-tight tabular-nums">
+            {order.orderNumber || `#${order._id.slice(-4).toUpperCase()}`}
+          </div>
+          <div className="flex items-center gap-1.5 mt-1 min-w-0 text-[12px] font-semibold uppercase text-slate-600">
+            {locationInfo.kind === "bag" ? (
+              <FiShoppingBag size={13} className="text-slate-500 shrink-0" />
+            ) : locationInfo.kind === "room" ? (
+              <MdMeetingRoom size={14} className="text-slate-500 shrink-0" />
+            ) : (
+              <RiRestaurantLine size={13} className="text-slate-500 shrink-0" />
+            )}
+            <span className="truncate">{locationInfo.label}</span>
+            {hasDistinctOrderType && (
+              <>
+                <span className="text-slate-300">•</span>
+                <span className="text-slate-500 shrink-0">{orderTypeText}</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-col items-end gap-1.5 shrink-0">
+          {/* Timer in a Small Rounded Pill */}
+          <div
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[13px] font-bold tabular-nums leading-none ${
+              isDelayed
+                ? "bg-red-50 text-[#e02424] border-red-200"
+                : isWarning
+                ? "bg-amber-50 text-amber-800 border-amber-200"
+                : "bg-slate-100 text-slate-700 border-slate-200"
+            }`}
+            title={timerLabel}
+          >
+            <FiClock size={12} className="shrink-0" />
+            <span>{timerString}</span>
           </div>
 
-          <div className="flex flex-col items-end gap-1.5">
-            <span
-              className={`px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider border ${typeBadgeStyle}`}
-            >
-              {order.orderType || "DINE-IN"}
+          {/* Delayed / Warning Pill */}
+          {isDelayed ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#e02424] text-white text-[11px] font-bold uppercase leading-none">
+              <FiAlertTriangle size={11} className="shrink-0" />
+              <span>DELAYED</span>
             </span>
-
-            {/* Delay Indicator Tag */}
-            {isDelayed ? (
-              <span className="px-2.5 py-0.5 rounded-lg bg-rose-500 text-slate-950 text-[11px] font-black uppercase tracking-wider flex items-center gap-1 animate-pulse">
-                <FiAlertTriangle size={13} />
-                DELAYED
-              </span>
-            ) : isWarning ? (
-              <span className="px-2.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 text-[11px] font-black uppercase tracking-wider flex items-center gap-1">
-                <FiClock size={13} />
-                WARNING
-              </span>
-            ) : null}
-          </div>
+          ) : isWarning ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold uppercase leading-none">
+              <FiAlertTriangle size={11} className="shrink-0" />
+              <span>WARNING</span>
+            </span>
+          ) : (
+            <span className="text-[11px] font-semibold uppercase text-slate-400 leading-none">
+              {timerLabel}
+            </span>
+          )}
         </div>
-
-        {/* Live Elapsed Timer */}
-        <div
-          className={`flex items-center justify-between my-3 px-3.5 py-2 rounded-2xl border font-mono ${
-            isDelayed
-              ? "bg-rose-950/40 border-rose-500/40 text-rose-300"
-              : isWarning
-              ? "bg-amber-950/30 border-amber-500/30 text-amber-300"
-              : "bg-slate-950/60 border-slate-800 text-slate-300"
-          }`}
-        >
-          <span className="text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
-            <FiClock size={14} />
-            {columnType === "PREPARING"
-              ? "Prep Time"
-              : columnType === "READY"
-              ? "Ready Time"
-              : "Waiting"}
-          </span>
-          <span className="text-xl font-black tracking-tight">{timerString}</span>
-        </div>
-
-        {/* Items List (Large Typography) */}
-        <div className="space-y-2.5 my-4 divide-y divide-slate-800/60">
-          {order.items.map((item, idx) => (
-            <div key={idx} className="pt-2 flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <span className="w-8 h-8 rounded-xl bg-slate-800 border border-slate-700 text-amber-400 font-black text-base flex items-center justify-center shrink-0">
-                  {item.quantity}×
-                </span>
-                <div>
-                  <span className="text-lg font-bold text-slate-100 leading-snug">
-                    {item.name}
-                  </span>
-                  {item.isManual && (
-                    <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-black uppercase tracking-widest border border-amber-500/30">
-                      MANUAL
-                    </span>
-                  )}
-                  {item.notes && (
-                    <p className="text-xs text-amber-300/90 font-medium italic mt-0.5">
-                      Note: {item.notes}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Order-level Notes / Special Instructions */}
-        {order.notes && (
-          <div className="mb-4 bg-amber-950/30 border border-amber-500/30 text-amber-200 px-3.5 py-2 rounded-2xl text-xs font-bold flex items-start gap-2">
-            <FiAlertTriangle className="text-amber-400 shrink-0 mt-0.5" size={14} />
-            <span>Note: {order.notes}</span>
-          </div>
-        )}
       </div>
 
-      {/* Card Action Button */}
-      <div className="pt-3 border-t border-slate-800/80">
+      {/* Divider 1 */}
+      <div className="border-t border-slate-200/80 my-3" />
+
+      {/* Items List (Quantities in Colored Squares + Full Dish Names) */}
+      <div className="space-y-2">
+        {order.items.map((item, idx) => (
+          <div key={idx} className="flex items-start gap-2.5 text-[16px] leading-snug">
+            <span
+              className={`min-w-[32px] h-[28px] px-1.5 rounded-lg border font-bold text-[14px] tabular-nums inline-flex items-center justify-center shrink-0 ${qtySquareClass}`}
+            >
+              {item.quantity}x
+            </span>
+            <div className="min-w-0 flex-1 pt-0.5">
+              <span className="font-semibold text-slate-900 whitespace-normal break-words">
+                {item.name}
+              </span>
+              {item.isManual && (
+                <span className="ml-2 inline-block text-[11px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                  MANUAL
+                </span>
+              )}
+              {item.notes && (
+                <p className="text-[12px] font-normal text-slate-500 mt-0.5 whitespace-normal break-words">
+                  Note: {item.notes}
+                </p>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Order-level Notes / Special Instructions */}
+      {order.notes && (
+        <div className="mt-2.5 text-[12px] font-semibold text-amber-900 bg-amber-50 border border-amber-200/80 px-2.5 py-1.5 rounded-lg flex items-start gap-1.5">
+          <FiAlertTriangle className="text-amber-600 shrink-0 mt-0.5" size={13} />
+          <span className="whitespace-normal break-words">Note: {order.notes}</span>
+        </div>
+      )}
+
+      {/* Divider 2 + Full-width 44px Action Button */}
+      <div className="border-t border-slate-200/80 mt-3 pt-3">
         <button
           onClick={onAction}
           disabled={actionInProgress}
-          className={`w-full py-4 rounded-2xl font-black text-base uppercase tracking-widest transition-all active:scale-[0.98] shadow-lg flex items-center justify-center gap-2 cursor-pointer ${actionColor} ${
+          className={`w-full h-[44px] px-4 rounded-xl font-bold text-[14px] uppercase transition active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer shadow-xs ${actionColor} ${
             actionInProgress ? "opacity-50 cursor-not-allowed" : ""
           }`}
         >
           {actionInProgress ? (
-            <FiRefreshCw className="animate-spin" size={20} />
+            <FiRefreshCw className="animate-spin" size={16} />
           ) : columnType === "NEW" ? (
-            <FiPlay size={20} />
+            <FiPlay size={15} />
           ) : columnType === "PREPARING" ? (
-            <FiCheckCircle size={20} />
+            <FiCheckCircle size={16} />
           ) : (
-            <FaCheckDouble size={18} />
+            <FaCheckDouble size={15} />
           )}
           <span>{actionInProgress ? "PROCESSING..." : actionLabel}</span>
         </button>

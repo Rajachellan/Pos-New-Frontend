@@ -498,7 +498,7 @@ export default function KitchenPage() {
               </div>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight font-playfair flex items-center gap-3">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-3">
               <span>Chef & Expediter Station</span>
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-gray-400 max-w-xl">

@@ -118,26 +118,26 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
     return (
     <div className="flex h-full flex-col justify-between select-none overflow-hidden">
       {/* Top Header & Admin Access Section (Fixed, not scrolling) */}
-      <div className="flex flex-col gap-2.5 shrink-0 pb-1">
+      <div className="flex flex-col gap-3 shrink-0 pb-2">
         {/* Brand Header */}
-        <div className={`flex items-center ${isRail ? "justify-center" : "justify-between px-1"} pt-1`}>
+        <div className={`flex items-center ${isRail ? "justify-center" : "justify-between gap-2"} pt-1`}>
           <div className="flex items-center gap-2.5 min-w-0">
             <div
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-red-600 to-rose-500 shadow-md shadow-red-900/40"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-red-600 to-rose-500 shadow-sm shadow-red-900/40"
               title={organizationName || "HOTEL POS"}
             >
-              <SiJirasoftware className="text-white" size={20} />
+              <SiJirasoftware className="text-white" size={19} />
             </div>
             {!isRail && (
-              <div className="min-w-0">
-                <h2 className="font-black text-sm tracking-wide text-white uppercase truncate">
+              <div className="min-w-0 flex-1">
+                <h2 className="font-bold text-[13px] tracking-tight text-white uppercase leading-none whitespace-nowrap">
                   {organizationName || "HOTEL POS"}
                 </h2>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className={`inline-block px-1.5 py-0.2 rounded text-[9px] font-bold tracking-wider uppercase border ${roleColorBadge}`}>
+                <div className="flex items-center gap-2 mt-1.5">
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold tracking-wide uppercase border leading-none ${roleColorBadge}`}>
                     {userRoleDisplay}
                   </span>
-                  <span className="text-[10px] text-slate-400 font-medium">Terminal</span>
+                  <span className="text-xs text-slate-300 font-medium leading-none">Terminal</span>
                 </div>
               </div>
             )}
@@ -147,7 +147,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
           {isMobile && (
             <button
               onClick={() => setMobileOpen?.(false)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 active:scale-95 transition"
+              className="min-h-10 min-w-10 flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 active:scale-95 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
               aria-label="Close menu"
             >
               <FiX size={20} />
@@ -157,34 +157,34 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
 
         {/* Quick Link to Admin Console (Visible to Admins and Managers) */}
         {(isAdmin() || isManager()) && (
-          <div className={isRail ? "flex justify-center" : "px-0.5"}>
+          <div className={isRail ? "flex justify-center" : ""}>
             <Link
               href="/admin-dashboard"
               title="Admin Console"
               onClick={() => {
                 if (isMobile) setMobileOpen?.(false);
               }}
-              className={`group flex items-center ${
+              className={`group flex items-center min-h-10 ${
                 isRail
-                  ? "justify-center p-2 rounded-xl bg-slate-900/90 border border-red-900/40 hover:border-red-600/70"
-                  : "justify-between gap-2 rounded-xl bg-gradient-to-r from-slate-900/90 to-slate-800/80 p-2 border border-red-900/40 hover:border-red-600/70 hover:bg-slate-800/90"
-              } transition shadow-sm`}
+                  ? "justify-center w-10 h-10 rounded-xl bg-slate-900/90 border border-red-900/40 hover:border-red-600/70"
+                  : "justify-between gap-2 rounded-xl bg-gradient-to-r from-slate-900/90 to-slate-800/80 px-2.5 py-2.5 border border-red-900/40 hover:border-red-600/70 hover:bg-slate-800/90"
+              } transition shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]`}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-red-600/20 text-red-400 border border-red-500/30 group-hover:bg-red-600 group-hover:text-white transition">
-                  <RiShieldCheckLine size={15} />
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-600/20 text-red-400 border border-red-500/30 group-hover:bg-red-600 group-hover:text-white transition">
+                  <RiShieldCheckLine size={16} />
                 </div>
                 {!isRail && (
-                  <div className="min-w-0 truncate">
-                    <p className="text-xs font-bold text-white group-hover:text-red-400 transition truncate leading-tight">
+                  <div className="min-w-0">
+                    <p className="text-[13.5px] font-bold text-white group-hover:text-red-300 transition leading-none whitespace-nowrap">
                       Admin Console
                     </p>
-                    <p className="text-[9px] text-slate-400 truncate">Branches, Users, Roles</p>
+                    <p className="text-[12px] text-slate-300 leading-tight mt-1 whitespace-nowrap">Branches, Users, Roles</p>
                   </div>
                 )}
               </div>
               {!isRail && (
-                <span className="shrink-0 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/30">
+                <span className="shrink-0 text-[11px] font-bold uppercase px-2 py-1 rounded-md bg-red-500/20 text-red-200 border border-red-500/30 leading-none">
                   Manage
                 </span>
               )}
@@ -192,11 +192,11 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
           </div>
         )}
 
-        <div className="border-b border-slate-800/80 my-0.5"></div>
+        <div className="border-b border-slate-800/80"></div>
       </div>
 
       {/* Navigation List - Sleek, scrollable without ugly scrollbar */}
-      <nav className="flex-1 flex flex-col gap-0.5 sm:gap-1 overflow-y-auto scrollbar-none py-1">
+      <nav className="flex-1 min-h-0 flex flex-col gap-1 overflow-y-auto scrollbar-none py-2">
         {operationalMenuItems.map((item) => {
           const Icon = item.icon
           const isActive =
@@ -211,23 +211,23 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
               onClick={() => {
                 if (isMobile) setMobileOpen?.(false);
               }}
-              className={`group flex items-center ${
-                isRail ? "justify-center px-2 py-2.5" : "gap-3 px-3 py-2"
-              } rounded-xl text-xs font-semibold tracking-wide transition-all duration-150 ${
+              className={`group flex items-center min-h-10 ${
+                isRail ? "justify-center px-2 py-2" : "gap-3 px-3 py-2.5"
+              } rounded-xl text-[15px] font-semibold tracking-wide transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] ${
                 isActive
-                  ? "bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-md shadow-red-950/40"
-                  : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/90"
+                  ? "bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-sm shadow-red-950/40"
+                  : "text-slate-300 hover:text-white hover:bg-slate-900/90"
               }`}
             >
               <Icon
-                size={18}
-                className={`shrink-0 transition-transform duration-150 group-hover:scale-110 ${
-                  isActive ? "text-white" : "text-slate-400 group-hover:text-red-400"
+                size={19}
+                className={`shrink-0 transition-transform duration-150 group-hover:scale-105 ${
+                  isActive ? "text-white" : "text-slate-300 group-hover:text-red-400"
                 }`}
               />
-              {!isRail && <span className="truncate">{item.label}</span>}
+              {!isRail && <span className="leading-snug whitespace-nowrap">{item.label}</span>}
               {!isRail && isActive && (
-                <span className="ml-auto w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0" />
+                <span className="ml-auto w-2 h-2 rounded-full bg-white animate-pulse shrink-0" />
               )}
             </Link>
           )
@@ -235,17 +235,17 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
       </nav>
 
       {/* Bottom User Card, Collapse Toggle & Sign Out (Fixed at bottom) */}
-      <div className="pt-2.5 border-t border-slate-800/80 space-y-1.5 shrink-0">
+      <div className="pt-3 border-t border-slate-800/80 space-y-2 shrink-0">
         {!isMobile && onToggleCollapse && (
           <button
             type="button"
             onClick={onToggleCollapse}
             title={isRail ? "Expand Sidebar" : "Collapse Sidebar for More Space"}
-            className="w-full flex items-center justify-center gap-2 py-1.5 text-[11px] font-semibold text-slate-400 hover:text-white hover:bg-slate-800/90 rounded-xl transition cursor-pointer"
+            className="w-full min-h-10 flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/90 rounded-xl transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
           >
-            {isRail ? <FiChevronRight size={16} /> : (
+            {isRail ? <FiChevronRight size={18} /> : (
               <>
-                <FiChevronLeft size={15} />
+                <FiChevronLeft size={16} />
                 <span>Compact View</span>
               </>
             )}
@@ -258,25 +258,25 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
             router.push("/user-dashboard/profile");
           }}
           title={`${displayName} (${userRoleDisplay})`}
-          className={`flex items-center ${isRail ? "justify-center p-1.5" : "justify-between p-2"} rounded-xl bg-slate-900/80 border border-slate-800 hover:bg-slate-800/90 transition cursor-pointer`}
+          className={`flex items-center min-h-10 ${isRail ? "justify-center p-2" : "justify-between p-2.5"} rounded-xl bg-slate-900/80 border border-slate-800 hover:bg-slate-800/90 transition cursor-pointer`}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-red-600 to-rose-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
               {displayName.charAt(0).toUpperCase()}
             </div>
             {!isRail && (
               <div className="min-w-0 text-left">
-                <p className="text-xs font-bold text-white truncate leading-tight">
+                <p className="text-xs font-bold text-white leading-snug break-words">
                   {displayName}
                 </p>
-                <p className="text-[10px] text-slate-400 truncate mt-0.5 capitalize">
+                <p className="text-xs text-slate-300 leading-tight capitalize">
                   {userRoleDisplay}
                 </p>
               </div>
             )}
           </div>
           {!isRail && (
-            <svg className="text-slate-400 shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg className="text-slate-300 shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M9 18l6-6-6-6" />
             </svg>
           )}
@@ -285,9 +285,9 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
         <button
           onClick={logout}
           title="Sign Out"
-          className="w-full flex items-center justify-center gap-2 py-1.5 text-xs font-semibold text-slate-400 hover:text-red-400 hover:bg-red-950/20 rounded-xl transition cursor-pointer"
+          className="w-full min-h-10 flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-slate-300 hover:text-red-300 hover:bg-red-950/30 rounded-xl transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
         >
-          <RiLogoutBoxLine size={15} className="shrink-0" />
+          <RiLogoutBoxLine size={16} className="shrink-0" />
           {!isRail && <span>Sign Out</span>}
         </button>
       </div>
@@ -300,8 +300,8 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, 
       {/* Desktop Persistent Sidebar (Collapsible for small POS screens) */}
       <aside
         className={`hidden lg:flex h-screen sticky left-0 top-0 flex-col justify-between bg-[#0b101b] border-r border-slate-800/80 ${
-          collapsed ? "w-[68px] px-2 py-3" : "w-60 p-3.5"
-        } text-white z-40 select-none flex-shrink-0 shadow-2xl overflow-hidden transition-all duration-200`}
+          collapsed ? "w-[72px] p-2" : "w-[284px] px-3.5 py-4"
+        } text-white z-40 select-none flex-shrink-0 shadow-lg overflow-hidden transition-all duration-200`}
       >
         {renderContent(false)}
       </aside>

@@ -1,12 +1,5 @@
 import type { Metadata } from "next";
-import { Merriweather } from "next/font/google";
 import "./globals.css";
-
-const merriweather = Merriweather({
-  subsets: ["latin"],
-  weight: ["300", "400", "700", "900"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "HotelPro - All-in-One Hotel Management System",
@@ -27,8 +20,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={merriweather.className}>
-      <body className="antialiased font-serif">
+    <html lang="en">
+      <body className="antialiased font-sans">
         <AuthProvider>
           {children}
         </AuthProvider>

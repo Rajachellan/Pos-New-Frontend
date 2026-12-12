@@ -159,41 +159,41 @@ const PosDishCard = React.memo(function PosDishCard({
           onAddItem(item)
         }
       }}
-      className={`rounded-2xl p-2.5 sm:p-3 transition-all flex flex-col justify-between group min-h-[124px] relative select-none min-w-0 overflow-hidden ${
+      className={`h-full rounded-xl p-3 transition-all flex flex-col justify-between gap-2.5 group relative select-none min-w-0 overflow-hidden font-sans focus-within:ring-2 focus-within:ring-[#e02424]/40 ${
         qty > 0
-          ? "bg-red-50/30 border-2 border-[#e02424] shadow-xs ring-2 ring-red-500/10 cursor-default"
+          ? "bg-[#fdf2f2] border-2 border-[#e02424] shadow-sm cursor-default"
           : isVegDish
-          ? "bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-emerald-500 hover:ring-2 hover:ring-emerald-100 cursor-pointer"
-          : "bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-red-400 hover:ring-2 hover:ring-red-100 cursor-pointer"
+          ? "bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-emerald-500 cursor-pointer"
+          : "bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-red-400 cursor-pointer"
       }`}
     >
-      <div className="min-w-0">
-        <div className="flex items-center justify-between gap-1 mb-1.5 min-w-0">
-          <div className="flex items-center gap-1 min-w-0 flex-1">
+      <div className="min-w-0 space-y-1.5">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
             <span
-              className={`w-3.5 h-3.5 rounded-xs border-2 flex items-center justify-center bg-white shrink-0 ${
+              className={`w-3.5 h-3.5 rounded-[3px] border-2 flex items-center justify-center bg-white shrink-0 ${
                 isVegDish ? "border-emerald-600" : "border-rose-700"
               }`}
               title={isVegDish ? "Pure Veg" : "Non-Veg"}
             >
               <span className={`w-1.5 h-1.5 rounded-full ${isVegDish ? "bg-emerald-600" : "bg-rose-700"}`} />
             </span>
-            <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 truncate">
+            <p className="text-[12px] font-medium uppercase tracking-wide text-slate-500 leading-tight truncate">
               {item.category || "Special"}
-            </span>
+            </p>
           </div>
 
           {qty > 0 && (
-            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-[#e02424] text-white shadow-2xs shrink-0 whitespace-nowrap">
-              <FiCheckCircle size={9} />
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-bold bg-[#e02424] text-white shrink-0 whitespace-nowrap leading-none">
+              <FiCheckCircle size={12} />
               <span>{qty}</span>
             </span>
           )}
         </div>
 
         <h3
-          className={`text-xs sm:text-[13px] font-bold leading-snug line-clamp-2 transition-colors break-words ${
-            qty > 0 ? "text-slate-900 font-extrabold" : "text-slate-800 group-hover:text-slate-900"
+          className={`text-[17px] font-bold leading-snug line-clamp-2 transition-colors break-words ${
+            qty > 0 ? "text-slate-900 font-extrabold" : "text-slate-900 group-hover:text-slate-950"
           }`}
           title={item.name}
         >
@@ -201,14 +201,14 @@ const PosDishCard = React.memo(function PosDishCard({
         </h3>
       </div>
 
-      <div className="flex items-center justify-between gap-1.5 mt-2 pt-2 border-t border-slate-100 min-w-0">
-        <span className="text-xs sm:text-sm font-black text-slate-900 tracking-tight tabular-nums truncate">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 min-w-0">
+        <span className="text-[17px] font-bold text-slate-900 tracking-tight tabular-nums whitespace-nowrap">
           ₹{Number(item.price).toFixed(2)}
         </span>
 
         {qty > 0 ? (
           <div
-            className="flex items-center bg-white rounded-lg p-0.5 border border-red-200 shadow-2xs shrink-0"
+            className="flex items-center bg-white rounded-xl p-0.5 border border-red-200 shadow-2xs shrink-0 min-h-[36px]"
             onClick={(e) => e.stopPropagation()}
           >
             {!isBillLocked && (
@@ -221,22 +221,22 @@ const PosDishCard = React.memo(function PosDishCard({
                     onUpdateQuantity(itemId, 'decrease', inCart || undefined)
                   }
                 }}
-                className="w-6 h-6 flex items-center justify-center rounded hover:bg-red-50 text-slate-700 hover:text-[#e02424] transition active:scale-90 cursor-pointer"
+                className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg hover:bg-red-50 text-slate-700 hover:text-[#e02424] text-[14px] transition active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                 title="Decrease or cancel dish"
               >
-                <FiMinus size={11} />
+                <FiMinus size={14} />
               </button>
             )}
-            <span className="w-5 text-center font-black text-[#e02424] text-xs tabular-nums">
+            <span className="min-w-6 px-1 text-center font-bold text-[#e02424] text-[14px] tabular-nums">
               {qty}
             </span>
             <button
               type="button"
               onClick={() => onUpdateQuantity(itemId, 'increase', inCart || undefined)}
-              className="w-6 h-6 flex items-center justify-center rounded hover:bg-red-50 text-slate-700 hover:text-[#e02424] transition active:scale-90 cursor-pointer"
+              className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg hover:bg-red-50 text-slate-700 hover:text-[#e02424] text-[14px] transition active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
               title="Increase quantity"
             >
-              <FiPlus size={11} />
+              <FiPlus size={14} />
             </button>
           </div>
         ) : (
@@ -246,14 +246,14 @@ const PosDishCard = React.memo(function PosDishCard({
               e.stopPropagation()
               onAddItem(item)
             }}
-            className={`p-1 px-2 rounded-lg text-[11px] font-bold transition-all shadow-2xs flex items-center gap-0.5 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap ${
+            className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[14px] font-bold transition-all flex items-center gap-1 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] focus-visible:ring-offset-1 ${
               isVegDish
-                ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white"
-                : "bg-red-50 text-[#e02424] hover:bg-[#e02424] hover:text-white"
+                ? "bg-emerald-50 text-emerald-700 border border-emerald-200/70 hover:bg-emerald-600 hover:text-white hover:border-emerald-600"
+                : "bg-[#fdf2f2] text-[#e02424] border border-[#fde8e8] hover:bg-[#e02424] hover:text-white hover:border-[#e02424]"
             }`}
             title="Add to order"
           >
-            <FiPlus size={12} />
+            <FiPlus size={15} />
             <span>Add</span>
           </button>
         )}
@@ -1153,87 +1153,86 @@ function MenusContent() {
   const totalCartItemsQty = cart.items.reduce((acc, i) => acc + (i.quantity || 1), 0)
 
   return (
-    <div className="h-[calc(100vh-56px)] flex flex-col md:flex-row bg-slate-50 relative overflow-hidden w-full min-w-0 max-w-full">
+    <div className="flex-1 h-full max-h-full min-h-0 flex flex-col md:flex-row bg-slate-50 relative overflow-hidden w-full min-w-0 max-w-full font-sans">
       
       {/* 1. LEFT COLUMN: MENU */}
       <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full md:border-r border-slate-200 bg-white overflow-hidden">
         
-        {/* Menu Header (Compact & Small-Screen Optimized) */}
-        <div className="px-2.5 sm:px-3.5 py-2 sm:py-2.5 border-b border-slate-100 space-y-2 shrink-0 min-w-0 w-full">
-          <div className="flex items-center justify-between gap-2 min-w-0">
-            <h2 className="text-base sm:text-lg font-black text-slate-900 tracking-tight flex items-center shrink-0">
-              <span className="mr-1.5 p-1 sm:p-1.5 bg-red-100 rounded-lg text-[#e02424] shrink-0">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        {/* Menu Header & Toolbar (Two Clear, Equal-Height Rows) */}
+        <div className="px-4 py-3 border-b border-slate-200 space-y-3 shrink-0 min-w-0 w-full bg-white">
+          {/* Row 1: Title + Action Buttons */}
+          <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
+            <h2 className="text-[22px] font-bold text-slate-900 tracking-tight flex items-center gap-2 shrink-0">
+              <span className="w-9 h-9 bg-[#fdf2f2] border border-[#fde8e8] rounded-xl text-[#e02424] flex items-center justify-center shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 11V9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2"/><path d="M3 11v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M7 11v4"/><path d="M11 11v4"/><path d="M15 11v4"/><path d="M19 11v4"/><path d="M5 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/><path d="M2 19h20"/>
                 </svg>
               </span>
               <span>Menu</span>
             </h2>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none min-w-0">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <button
                 type="button"
                 onClick={() => navigateToTables()}
-                className="text-[11px] font-bold text-gray-700 hover:text-slate-900 transition flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+                className="min-h-10 px-3 py-2 text-xs font-semibold text-slate-700 hover:text-slate-900 transition flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 shadow-2xs cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                 title="Return to Floors & Tables"
               >
-                <FiArrowLeft size={12} className="shrink-0" />
-                <span className="hidden sm:inline">Floors & Tables</span>
-                <span className="sm:hidden">Tables</span>
+                <FiArrowLeft size={14} className="shrink-0" />
+                <span>Floors & Tables</span>
               </button>
 
               <Link
                 href="/user-dashboard/menu-management"
-                className="text-[11px] font-bold text-gray-700 hover:text-[#e02424] transition flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 shadow-2xs whitespace-nowrap shrink-0"
+                className="min-h-10 px-3 py-2 text-xs font-semibold text-slate-700 hover:text-[#e02424] transition flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 shadow-2xs whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
               >
-                <FiPlus size={12} className="text-[#e02424] shrink-0" />
-                <span className="hidden xl:inline">Add / Manage Dishes</span>
-                <span className="xl:hidden">Manage</span>
+                <FiPlus size={14} className="text-[#e02424] shrink-0" />
+                <span>Add / Manage Dishes</span>
               </Link>
 
               <button
                 type="button"
                 onClick={() => setShowManualItemModal(true)}
-                className="text-[11px] font-black uppercase tracking-wider text-[#e02424] hover:bg-red-50 transition-colors flex items-center gap-1 cursor-pointer px-2 py-1.5 rounded-lg whitespace-nowrap shrink-0"
+                className="min-h-10 px-3 py-2 text-xs font-bold uppercase tracking-wide text-[#e02424] bg-[#fdf2f2] border border-[#fde8e8] hover:bg-[#fde8e8] transition-colors flex items-center gap-1.5 cursor-pointer rounded-xl whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
               >
-                <FiPlus size={13} className="shrink-0" />
+                <FiPlus size={14} className="shrink-0" />
                 <span>Manual Item</span>
               </button>
             </div>
           </div>
 
-          {/* Search Bar & Diet Filters Row (Scrollable pills so icons never overflow) */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+          {/* Row 2: Search Bar + Diet Filters (Equal Heights, Neatly Wrapping) */}
+          <div className="flex flex-wrap items-center gap-3 min-w-0">
             {/* Search Bar */}
-            <div className="relative group flex-1 min-w-[160px]">
-              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-[#e02424] transition-colors">
-                <FiSearch size={14} />
+            <div className="relative group flex-1 min-w-[200px]">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500 group-focus-within:text-[#e02424] transition-colors">
+                <FiSearch size={16} />
               </div>
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search menu items..."
-                className="block w-full pl-8 pr-7 py-1.5 border border-slate-200 rounded-xl leading-5 bg-slate-50 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#e02424] focus:border-transparent transition-all text-xs sm:text-sm font-medium text-slate-800"
+                className="block w-full min-h-10 pl-9 pr-9 py-2 border border-slate-200 rounded-xl bg-slate-50 placeholder-slate-500 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#e02424]/30 focus:border-[#e02424] transition-all text-sm font-medium text-slate-900"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
-                  className="absolute inset-y-0 right-0 pr-2 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-slate-800 cursor-pointer"
                   title="Clear search"
                 >
-                  <FiX size={14} />
+                  <FiX size={16} />
                 </button>
               )}
             </div>
 
             {/* Diet Segmented Switch */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 overflow-x-auto scrollbar-none shrink-0 max-w-full">
+            <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 shrink-0 max-w-full">
               <button
                 type="button"
                 onClick={() => setDietFilter("all")}
-                className={`px-2 py-1 rounded-lg text-[11px] font-black uppercase tracking-wide transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`min-h-8 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] ${
                   dietFilter === "all"
                     ? "bg-white text-slate-900 shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
@@ -1245,14 +1244,14 @@ function MenusContent() {
               <button
                 type="button"
                 onClick={() => setDietFilter("veg")}
-                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-black uppercase tracking-wide transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`min-h-8 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
                   dietFilter === "veg"
                     ? "bg-emerald-600 text-white shadow-xs"
-                    : "text-emerald-700 hover:bg-emerald-50/80"
+                    : "text-emerald-700 hover:bg-emerald-50"
                 }`}
               >
-                <span className="w-2.5 h-2.5 rounded-xs border border-current flex items-center justify-center shrink-0">
-                  <span className="w-1 h-1 rounded-full bg-current" />
+                <span className="w-3 h-3 rounded-[2px] border border-current flex items-center justify-center shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-current" />
                 </span>
                 <span>Veg ({totalVegCount})</span>
               </button>
@@ -1260,14 +1259,14 @@ function MenusContent() {
               <button
                 type="button"
                 onClick={() => setDietFilter("non_veg")}
-                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-black uppercase tracking-wide transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`min-h-8 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 ${
                   dietFilter === "non_veg"
                     ? "bg-rose-700 text-white shadow-xs"
-                    : "text-rose-700 hover:bg-rose-50/80"
+                    : "text-rose-700 hover:bg-rose-50"
                 }`}
               >
-                <span className="w-2.5 h-2.5 rounded-xs border border-current flex items-center justify-center shrink-0">
-                  <span className="w-1 h-1 rounded-full bg-current" />
+                <span className="w-3 h-3 rounded-[2px] border border-current flex items-center justify-center shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-current" />
                 </span>
                 <span>Non-Veg ({totalNonVegCount})</span>
               </button>
@@ -1275,24 +1274,24 @@ function MenusContent() {
               <button
                 type="button"
                 onClick={() => setDietFilter("selected")}
-                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-black uppercase tracking-wide transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`min-h-8 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] ${
                   dietFilter === "selected"
                     ? "bg-[#e02424] text-white shadow-xs"
-                    : "text-slate-700 hover:text-[#e02424] hover:bg-red-50/80"
+                    : "text-slate-700 hover:text-[#e02424] hover:bg-red-50"
                 }`}
               >
-                <FiCheckCircle size={11} className={`shrink-0 ${dietFilter === "selected" ? "text-white" : "text-[#e02424]"}`} />
+                <FiCheckCircle size={13} className={`shrink-0 ${dietFilter === "selected" ? "text-white" : "text-[#e02424]"}`} />
                 <span>In Order ({cart.items.length})</span>
               </button>
             </div>
           </div>
 
           {/* Mobile/Small-Tablet Horizontal Category Strip (< md) */}
-          <div className="flex md:hidden items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+          <div className="flex md:hidden items-center gap-2 overflow-x-auto scrollbar-none pb-1">
             <button
               type="button"
               onClick={() => handleSelectCategory("all")}
-              className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-10 px-3 py-2 rounded-xl text-xs font-bold uppercase tracking-wide whitespace-nowrap shrink-0 cursor-pointer ${
                 selectedCategory.trim().toLowerCase() === "all"
                   ? "bg-slate-900 text-white"
                   : "bg-slate-100 text-slate-700"
@@ -1309,7 +1308,7 @@ function MenusContent() {
                   key={cat}
                   type="button"
                   onClick={() => handleSelectCategory(cat)}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-10 px-3 py-2 rounded-xl text-xs font-bold uppercase tracking-wide whitespace-nowrap shrink-0 cursor-pointer ${
                     isSelected
                       ? "bg-[#e02424] text-white"
                       : "bg-slate-100 text-slate-700"
@@ -1325,35 +1324,35 @@ function MenusContent() {
         {/* Menu Body: Left Categories Column (md+) + Right Dishes Grid */}
         <div className="flex-1 flex flex-row min-h-0 min-w-0 overflow-hidden">
           
-          {/* 🏷️ CATEGORIES SIDEBAR ON THE LEFT (Compact on small laptops/tablets) */}
-          <div className="hidden md:flex w-36 lg:w-44 xl:w-48 shrink-0 border-r border-slate-200 bg-slate-50/70 flex-col h-full overflow-hidden select-none">
-            <div className="px-2.5 py-2 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
-              <span className="text-[11px] font-black uppercase tracking-wider text-slate-800 flex items-center gap-1 truncate">
-                <FiLayers className="text-[#e02424] shrink-0" size={13} />
+          {/* 🏷️ CATEGORIES SIDEBAR ON THE LEFT (Static, ~260px, Full Names at 14px, Right-Aligned Counts) */}
+          <div className="hidden md:flex md:w-[244px] min-[1440px]:w-[260px] shrink-0 border-r border-slate-200 bg-slate-50/80 flex-col h-full min-h-0 overflow-hidden select-none">
+            <div className="px-3 py-3 border-b border-slate-200 bg-white flex items-center justify-between gap-2 shrink-0">
+              <span className="text-[14px] font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                <FiLayers className="text-[#e02424] shrink-0" size={15} />
                 <span>Categories</span>
               </span>
-              <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/80 shrink-0">
+              <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shrink-0 tabular-nums">
                 {categories.length + 1}
               </span>
             </div>
 
-            {/* Scrollable category list */}
-            <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
+            {/* Scrollable category list (scrollbar hidden, scrolling preserved) */}
+            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-2 space-y-1">
               <button
                 type="button"
                 onClick={() => handleSelectCategory("all")}
-                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wide transition cursor-pointer text-left ${
+                className={`w-full min-h-10 flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[14px] font-bold uppercase tracking-wide transition cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] ${
                   selectedCategory.trim().toLowerCase() === "all"
                     ? "bg-slate-900 text-white shadow-xs"
-                    : "text-slate-700 hover:bg-slate-200/80 hover:text-slate-900"
+                    : "text-slate-700 hover:bg-slate-200/70 hover:text-slate-900"
                 }`}
               >
-                <span className="truncate">All Categories</span>
+                <span className="leading-snug whitespace-normal break-words">All Categories</span>
                 <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ml-1 shrink-0 ${
+                  className={`text-xs px-2 py-0.5 rounded-full font-bold shrink-0 tabular-nums ${
                     selectedCategory.trim().toLowerCase() === "all"
                       ? "bg-white/20 text-white"
-                      : "bg-slate-200 text-slate-600"
+                      : "bg-slate-200/90 text-slate-700"
                   }`}
                 >
                   {menuItems.length}
@@ -1370,20 +1369,20 @@ function MenusContent() {
                     key={cat}
                     type="button"
                     onClick={() => handleSelectCategory(cat)}
-                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wide transition cursor-pointer text-left ${
+                    className={`w-full min-h-10 flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[14px] font-semibold uppercase tracking-wide transition cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] ${
                       isSelected
-                        ? "bg-[#e02424] text-white shadow-xs shadow-red-200"
-                        : "text-slate-700 hover:bg-slate-200/80 hover:text-slate-900"
+                        ? "bg-[#e02424] text-white shadow-xs"
+                        : "text-slate-700 hover:bg-slate-200/70 hover:text-slate-900"
                     }`}
                   >
-                    <span className="truncate leading-tight" title={cat}>
+                    <span className="leading-snug whitespace-normal break-words" title={cat}>
                       {cat}
                     </span>
                     <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ml-1 shrink-0 ${
+                      className={`text-xs px-2 py-0.5 rounded-full font-bold shrink-0 tabular-nums ${
                         isSelected
-                          ? "bg-white/20 text-white"
-                          : "bg-slate-200 text-slate-600"
+                          ? "bg-white/25 text-white"
+                          : "bg-slate-200/90 text-slate-700"
                       }`}
                     >
                       {count}
@@ -1394,19 +1393,19 @@ function MenusContent() {
             </div>
           </div>
 
-          {/* 🍽️ RIGHT: Dishes Grid */}
-          <div className="flex-1 overflow-y-auto p-2.5 sm:p-3.5 pb-20 md:pb-4 bg-slate-50/50 space-y-4 min-w-0">
+          {/* 🍽️ RIGHT: Dishes Grid (ONLY this pane scrolls) */}
+          <div className="flex-1 min-h-0 h-full overflow-y-auto p-4 pb-24 md:pb-6 bg-slate-50/60 space-y-6 min-w-0">
             {/* Active Category Banner (if filtered) */}
             {selectedCategory.trim().toLowerCase() !== "all" && (
-              <div className="flex items-center justify-between bg-white px-3.5 py-2 rounded-xl border border-slate-200 text-xs shadow-2xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-slate-400 font-bold">Category:</span>
-                  <span className="uppercase text-[#e02424] font-black truncate">{selectedCategory}</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-50 text-[#e02424] font-bold border border-red-100 shrink-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-4 py-2.5 rounded-xl border border-slate-200 text-xs shadow-xs">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <span className="text-slate-600 font-semibold">Category:</span>
+                  <span className="uppercase text-[#e02424] font-bold break-words">{selectedCategory}</span>
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-[#fdf2f2] text-[#e02424] font-bold border border-[#fde8e8] shrink-0">
                     {filteredMenuItems.length} dishes
                   </span>
                   {dietFilter !== "all" && (
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold uppercase border border-slate-200">
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold uppercase border border-slate-200">
                       Filter: {dietFilter.replace("_", " ")}
                     </span>
                   )}
@@ -1417,30 +1416,30 @@ function MenusContent() {
                     setSelectedCategory("all")
                     if (dietFilter === "selected") setDietFilter("all")
                   }}
-                  className="text-[11px] font-bold text-slate-500 hover:text-slate-800 flex items-center gap-1 cursor-pointer hover:underline shrink-0 ml-2"
+                  className="min-h-8 px-2 text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer hover:underline shrink-0"
                 >
-                  <FiX size={13} /> View All Dishes
+                  <FiX size={14} /> View All Dishes
                 </button>
               </div>
             )}
 
             {/* Menu Items Grid with Separate Veg & Non-Veg Sections */}
             {loading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-stretch">
                 {Array.from({ length: 8 }).map((_, i) => (
-                  <div key={i} className="h-36 rounded-2xl bg-white border border-slate-200 p-4 animate-pulse flex flex-col justify-between" />
+                  <div key={i} className="h-36 rounded-xl bg-white border border-slate-200 p-4 animate-pulse flex flex-col justify-between" />
                 ))}
               </div>
             ) : filteredMenuItems.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-64 text-slate-400 bg-white rounded-2xl border border-slate-200/80 p-6 text-center">
-                <p className="font-bold tracking-tight text-slate-700 text-sm">
+              <div className="flex flex-col items-center justify-center h-64 text-slate-600 bg-white rounded-2xl border border-slate-200 p-6 text-center">
+                <p className="font-bold tracking-tight text-slate-800 text-sm">
                   {dietFilter === "selected"
                     ? "No items selected in this order yet"
                     : selectedCategory.trim().toLowerCase() !== "all"
                     ? `No ${dietFilter === "veg" ? "Vegetarian " : dietFilter === "non_veg" ? "Non-Vegetarian " : ""}dishes found in ${selectedCategory.toUpperCase()}`
                     : "No menu items found"}
                 </p>
-                <p className="text-xs text-slate-400 mt-1.5 max-w-sm text-center">
+                <p className="text-xs text-slate-600 mt-2 max-w-sm text-center">
                   {dietFilter === "selected"
                     ? "Click on any dish from the menu to add it to the order."
                     : "Try switching diet filters or select another category."}
@@ -1450,7 +1449,7 @@ function MenusContent() {
                     <button
                       type="button"
                       onClick={() => setDietFilter("all")}
-                      className="px-3.5 py-1.5 bg-[#e02424] text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer hover:bg-red-700"
+                      className="min-h-10 px-4 py-2 bg-[#e02424] text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer hover:bg-[#c81e1e]"
                     >
                       Show All Diet ({menuItems.length})
                     </button>
@@ -1459,7 +1458,7 @@ function MenusContent() {
                     <button
                       type="button"
                       onClick={() => setSelectedCategory("all")}
-                      className="px-3.5 py-1.5 bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer hover:bg-slate-900"
+                      className="min-h-10 px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer hover:bg-slate-900"
                     >
                       View All Categories
                     </button>
@@ -1470,22 +1469,22 @@ function MenusContent() {
               <>
                 {/* 🟢 VEGETARIAN DISHES SECTION */}
                 {(dietFilter === "all" || dietFilter === "veg" || dietFilter === "selected") && vegDishes.length > 0 && (
-                  <div className="space-y-2.5 min-w-0">
-                    <div className="flex items-center justify-between pb-1.5 border-b border-emerald-200/80">
+                  <div className="space-y-3 min-w-0">
+                    <div className="flex items-center justify-between pb-2 border-b border-emerald-200/80">
                       <div className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-sm border-2 border-emerald-600 flex items-center justify-center bg-white shadow-2xs">
+                        <span className="w-5 h-5 rounded-sm border-2 border-emerald-600 flex items-center justify-center bg-white shadow-2xs shrink-0">
                           <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
                         </span>
-                        <h3 className="text-xs sm:text-sm font-black text-emerald-950 uppercase tracking-wider">
+                        <h3 className="text-[18px] font-bold text-emerald-950 uppercase tracking-wider">
                           Vegetarian Dishes
                         </h3>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                           {vegDishes.length} items
                         </span>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-2.5">
+                    <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-stretch">
                       {vegDishes.map((item) => renderDishCard(item, true))}
                     </div>
                   </div>
@@ -1493,22 +1492,22 @@ function MenusContent() {
 
                 {/* 🔴 NON-VEGETARIAN DISHES SECTION */}
                 {(dietFilter === "all" || dietFilter === "non_veg" || dietFilter === "selected") && nonVegDishes.length > 0 && (
-                  <div className="space-y-2.5 min-w-0">
-                    <div className="flex items-center justify-between pb-1.5 border-b border-rose-200/80">
+                  <div className="space-y-3 min-w-0">
+                    <div className="flex items-center justify-between pb-2 border-b border-rose-200/80">
                       <div className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-sm border-2 border-rose-700 flex items-center justify-center bg-white shadow-2xs">
+                        <span className="w-5 h-5 rounded-sm border-2 border-rose-700 flex items-center justify-center bg-white shadow-2xs shrink-0">
                           <span className="w-2.5 h-2.5 rounded-full bg-rose-700" />
                         </span>
-                        <h3 className="text-xs sm:text-sm font-black text-rose-950 uppercase tracking-wider">
+                        <h3 className="text-[18px] font-bold text-rose-950 uppercase tracking-wider">
                           Non-Vegetarian Dishes
                         </h3>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-rose-700 border border-rose-200">
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
                           {nonVegDishes.length} items
                         </span>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-2.5">
+                    <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-stretch">
                       {nonVegDishes.map((item) => renderDishCard(item, false))}
                     </div>
                   </div>
@@ -1535,7 +1534,7 @@ function MenusContent() {
               <p className="text-xs font-black leading-tight truncate">
                 {totalCartItemsQty > 0 ? `${totalCartItemsQty} Items in Order` : "View Table Order"}
               </p>
-              <p className="text-[10px] text-slate-300 font-semibold">
+              <p className="text-xs text-slate-300 font-medium">
                 {isBillLocked ? "Bill Printed • Tap to Pay" : "Tap to Review, Bill or Pay"}
               </p>
             </div>
@@ -1557,30 +1556,30 @@ function MenusContent() {
         />
       )}
 
-      {/* 2. RIGHT COLUMN: CURRENT ORDER PANEL (Slide-over drawer on < md, compact fixed width on md+) */}
+      {/* 2. RIGHT COLUMN: CURRENT ORDER PANEL (Static Billing Sidebar — ~360px, never scrolls with menu!) */}
       <div
         className={`${
           showMobileCart ? "fixed inset-y-0 right-0 flex w-[92vw] max-w-[360px] shadow-2xl z-50" : "hidden md:flex"
-        } md:relative md:w-[300px] lg:w-[325px] xl:w-[355px] flex-col bg-white border-l border-slate-200 h-full shrink-0 min-h-0 min-w-0 md:z-20`}
+        } md:relative md:w-[336px] min-[1440px]:w-[360px] flex-col bg-white border-l border-slate-200 h-full max-h-full shrink-0 min-h-0 min-w-0 overflow-hidden md:z-20`}
       >
         
-        {/* Table Header (Overflow-safe, compact, shows Bill-Locked badge) */}
-        <div className="px-3 py-2.5 bg-white border-b border-slate-100 space-y-2 shrink-0 min-w-0 z-20">
+        {/* Table Header (Overflow-safe, clean spacing, shows Bill-Locked badge) */}
+        <div className="px-4 py-3 bg-white border-b border-slate-200 space-y-2 shrink-0 min-w-0 z-20">
           <div className="flex items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-8 h-8 bg-[#e02424] rounded-xl flex items-center justify-center text-white shadow-sm shadow-red-200 shrink-0">
-                <span className="text-xs font-black">{tableDisplayNum}</span>
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 bg-[#e02424] rounded-xl flex items-center justify-center text-white shadow-xs shrink-0">
+                <span className="text-xs font-extrabold">{tableDisplayNum}</span>
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <h2 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight leading-tight truncate">Order Details</h2>
+                <div className="flex items-center gap-2 min-w-0">
+                  <h2 className="text-sm font-bold text-slate-900 tracking-tight leading-snug">Order Details</h2>
                   {cart.items.length > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-red-50 text-[#e02424] border border-red-100 shrink-0 whitespace-nowrap">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[#fdf2f2] text-[#e02424] border border-[#fde8e8] shrink-0 whitespace-nowrap">
                       {totalCartItemsQty} items
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-600 block">
                   {areaDisplayName}
                 </span>
               </div>
@@ -1595,19 +1594,19 @@ function MenusContent() {
                   navigateToTables()
                 }
               }}
-              className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-slate-400 hover:text-slate-700 group cursor-pointer shrink-0"
+              className="min-h-10 min-w-10 flex items-center justify-center hover:bg-slate-100 rounded-xl transition-colors text-slate-600 hover:text-slate-900 group cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
               title={showMobileCart ? "Close Order Panel" : "Back to Floors & Tables"}
             >
-              <FiX size={17} className="group-hover:rotate-90 transition-transform" />
+              <FiX size={18} className="group-hover:rotate-90 transition-transform" />
             </button>
           </div>
 
           {/* Action Strip & Bill-Printed Lock Notice */}
           {isBillLocked && cart.items.length > 0 ? (
-            <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-bold">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
               <div className="flex items-center gap-1.5 min-w-0">
-                <FiLock size={11} className="text-amber-600 shrink-0" />
-                <span className="truncate">Bill Printed — Item Removal Locked</span>
+                <FiLock size={13} className="text-amber-700 shrink-0" />
+                <span className="leading-snug">Bill Printed — Item Removal Locked</span>
               </div>
               {cart.status !== "COMPLETED" && (
                 <button
@@ -1616,16 +1615,16 @@ function MenusContent() {
                     setCancelBillReason("")
                     setShowCancelBillConfirm(true)
                   }}
-                  className="px-2 py-0.5 text-[10px] font-bold uppercase rounded-md bg-red-600 text-white hover:bg-red-700 transition cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap shadow-2xs"
+                  className="min-h-8 px-2.5 py-1 text-xs font-bold uppercase rounded-lg bg-[#e02424] text-white hover:bg-[#c81e1e] transition cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                   title="Cancel printed bill (reason required)"
                 >
-                  <FiTrash2 size={9} className="shrink-0" />
+                  <FiTrash2 size={12} className="shrink-0" />
                   <span>Cancel Bill</span>
                 </button>
               )}
             </div>
           ) : (cart.items.length > 0 || table?.availabilityStatus === "OCCUPIED") && (
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
               {cart.items.length > 0 && (
                 <button
                   type="button"
@@ -1633,10 +1632,10 @@ function MenusContent() {
                     setCancelBillReason("")
                     setShowCancelBillConfirm(true)
                   }}
-                  className="px-2 py-1 text-[10px] font-bold uppercase rounded-lg bg-red-50 text-[#e02424] border border-red-200 hover:bg-red-100 transition cursor-pointer flex items-center gap-1 shadow-2xs whitespace-nowrap"
+                  className="min-h-9 px-3 py-1.5 text-xs font-bold uppercase rounded-xl bg-[#fdf2f2] text-[#e02424] border border-[#fde8e8] hover:bg-[#fde8e8] transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                   title="Cancel this order / bill completely"
                 >
-                  <FiTrash2 size={10} className="shrink-0" />
+                  <FiTrash2 size={13} className="shrink-0" />
                   <span>Cancel Bill</span>
                 </button>
               )}
@@ -1644,7 +1643,7 @@ function MenusContent() {
                 <button
                   type="button"
                   onClick={handleReleaseTable}
-                  className="px-2 py-1 text-[10px] font-bold uppercase rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer whitespace-nowrap"
+                  className="min-h-9 px-3 py-1.5 text-xs font-bold uppercase rounded-xl bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                   title="Mark this table as available and clear cart"
                 >
                   Release
@@ -1654,26 +1653,28 @@ function MenusContent() {
           )}
         </div>
 
-        {/* Order Items List - Overflow-Proof Compact POS Rows */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-2.5 py-2 space-y-1.5 scrollbar-thin scrollbar-thumb-slate-300 scrollbar-track-slate-50 min-w-0">
+        {/* Order Items List - Clean, Spacious Independently Scrollable List */}
+        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-3 space-y-2 min-w-0 bg-slate-50/40">
           {cart.items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-slate-400 p-6 text-center">
-              <div className="bg-slate-50 p-4 rounded-full mb-2 text-slate-400">
-                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <div className="flex flex-col items-center justify-center h-full p-6 text-center space-y-3">
+              <div className="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center text-slate-500 border border-slate-200/80">
+                <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/>
                   <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>
                 </svg>
               </div>
-              <p className="font-bold tracking-tight text-slate-800 text-sm">Table {tableDisplayNum} is Ready</p>
-              <p className="text-xs text-slate-400 mt-1 max-w-[240px]">
-                Click dishes to place an order, or return to Floor & Tables to seat other customers.
-              </p>
+              <div className="space-y-1">
+                <p className="font-bold tracking-tight text-slate-900 text-sm">Table {tableDisplayNum} is Ready</p>
+                <p className="text-xs text-slate-600 leading-relaxed max-w-[240px]">
+                  Click dishes to place an order, or return to Floor & Tables to seat other customers.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => navigateToTables()}
-                className="mt-3 px-3 py-1.5 bg-[#e02424] hover:bg-red-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5 active:scale-95"
+                className="min-h-10 px-4 py-2 bg-[#e02424] hover:bg-[#c81e1e] text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-2 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] focus-visible:ring-offset-1"
               >
-                <FiArrowLeft size={13} /> Return to Floors & Tables
+                <FiArrowLeft size={14} /> Return to Floors & Tables
               </button>
             </div>
           ) : (
@@ -1685,38 +1686,37 @@ function MenusContent() {
               return (
                 <div
                   key={itemId}
-                  className={`py-2 px-2 rounded-xl border transition-all flex items-center justify-between gap-1.5 min-w-0 overflow-hidden ${
+                  className={`px-3 py-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 min-w-0 ${
                     isOrdered
-                      ? "bg-slate-50/80 border-slate-200/80 opacity-95"
-                      : "bg-white border-slate-200/70 hover:border-red-200 hover:shadow-xs"
+                      ? "bg-slate-50 border-slate-200"
+                      : "bg-white border-slate-200/90 hover:border-red-200 shadow-2xs"
                   }`}
                 >
-                  {/* Left: Item name and unit price & tags */}
-                  <div className="flex-1 min-w-0">
-                    <h4 className="font-bold text-slate-900 text-xs leading-snug truncate" title={item.name}>
+                  {/* Left: Dish name + unit price */}
+                  <div className="min-w-0 flex-1">
+                    <h4 className="font-bold text-slate-900 text-[14px] leading-snug whitespace-normal break-words" title={item.name}>
                       {item.name}
                     </h4>
-                    <div className="flex items-center gap-1 mt-0.5 flex-wrap">
-                      <span className="text-[10px] font-bold text-slate-500 tabular-nums">
+                    <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                      <span className="text-[12px] font-medium text-slate-500 tabular-nums">
                         ₹{Number(item.price).toFixed(2)}
                       </span>
                       {item.isManual && (
-                        <span className="inline-flex items-center px-1 py-0.2 rounded text-[8px] font-bold bg-amber-50 text-amber-700 border border-amber-200 uppercase">
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 uppercase leading-none">
                           Manual
                         </span>
                       )}
                       {isOrdered && (
-                        <span className="inline-flex items-center px-1 py-0.2 rounded text-[8px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase leading-none">
                           {item.kitchenStatus}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Right: Stepper, Item Total, and Remove (never clips or overflows!) */}
-                  <div className="flex items-center gap-1 shrink-0">
-                    {/* Stepper */}
-                    <div className="flex items-center bg-slate-100 rounded-lg p-0.5 border border-slate-200/80 shrink-0">
+                  {/* Right: Stepper + Line Total + Delete/Lock (all on one clean horizontal line) */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center bg-slate-100 rounded-xl p-0.5 border border-slate-200/80 shrink-0">
                       {!isBillLocked && (
                         <button
                           type="button"
@@ -1727,46 +1727,44 @@ function MenusContent() {
                               handleUpdateQuantity(itemId, 'decrease', item)
                             }
                           }}
-                          className="w-5 h-5 flex items-center justify-center rounded hover:bg-white text-slate-600 transition-all active:scale-90 cursor-pointer"
+                          className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white text-slate-600 hover:text-[#e02424] transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                           title="Decrease or cancel dish"
                         >
-                          <FiMinus size={10} />
+                          <FiMinus size={12} />
                         </button>
                       )}
-                      <span className="min-w-[18px] px-0.5 text-center font-black text-slate-900 text-[11px] tabular-nums">
+                      <span className="min-w-5 px-1 text-center font-bold text-slate-900 text-[13px] tabular-nums">
                         {item.quantity}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleUpdateQuantity(itemId, 'increase', item)}
-                        className="w-5 h-5 flex items-center justify-center rounded hover:bg-white text-slate-600 transition-all active:scale-90 cursor-pointer"
+                        className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white text-slate-600 hover:text-[#e02424] transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                         title="Increase"
                       >
-                        <FiPlus size={10} />
+                        <FiPlus size={12} />
                       </button>
                     </div>
 
-                    {/* Total for item */}
-                    <span className="min-w-[52px] text-right font-bold text-slate-900 text-xs tabular-nums shrink-0">
+                    <span className="min-w-[60px] text-right font-bold text-slate-900 text-[14px] tabular-nums whitespace-nowrap shrink-0">
                       ₹{itemTotal}
                     </span>
 
-                    {/* Delete / Cancel Item (Strictly hidden once Bill is Printed!) */}
                     {isBillLocked ? (
                       <span
-                        className="w-5 h-5 flex items-center justify-center text-amber-500 shrink-0"
+                        className="w-7 h-7 flex items-center justify-center text-amber-600 shrink-0"
                         title="Locked after bill print"
                       >
-                        <FiLock size={11} />
+                        <FiLock size={14} />
                       </span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setCancelItemTarget(item)}
-                        className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors active:scale-90 cursor-pointer shrink-0"
+                        className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-[#e02424] hover:bg-[#fdf2f2] transition-colors active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                         title="Cancel or remove dish"
                       >
-                        <FiTrash2 size={12} />
+                        <FiTrash2 size={14} />
                       </button>
                     )}
                   </div>
@@ -1776,21 +1774,21 @@ function MenusContent() {
           )}
         </div>
 
-        {/* Billing Section (Streamlined & Compact POS Footer) */}
-        <div className="border-t border-slate-200 bg-white px-3 py-2.5 shrink-0 shadow-lg space-y-1.5 z-10 min-w-0">
+        {/* Billing Section (Fixed at Bottom of Order Details Panel) */}
+        <div className="border-t border-slate-200 bg-white p-4 shrink-0 shadow-md space-y-3 z-10 min-w-0">
           {/* Subtotal & Taxes breakdown */}
-          <div className="space-y-1 text-xs">
-            <div className="flex items-center justify-between text-slate-600">
-              <span className="font-bold text-[11px] uppercase tracking-wider text-slate-400">Subtotal</span>
-              <span className="font-black text-slate-900 text-xs sm:text-sm tabular-nums">
+          <div className="space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold uppercase tracking-wide text-slate-600">Subtotal</span>
+              <span className="font-bold text-slate-900 text-sm tabular-nums">
                 ₹{(cart.subtotal || 0).toFixed(2)}
               </span>
             </div>
 
             {/* GST 5% Toggle Switch inline (disabled once bill is printed) */}
             <div className="flex items-center justify-between py-0.5">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Apply GST (5%)</span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-slate-700 uppercase tracking-wide">Apply GST (5%)</span>
                 <label className={`relative inline-flex items-center ${isBillLocked ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}>
                   <input
                     type="checkbox"
@@ -1799,34 +1797,34 @@ function MenusContent() {
                     onChange={handleToggleGst}
                     className="sr-only peer"
                   />
-                  <div className="w-7 h-4 bg-slate-200 rounded-full peer peer-checked:bg-[#e02424] transition-all after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:after:translate-x-3 shadow-inner" />
+                  <div className="w-9 h-5 bg-slate-200 rounded-full peer peer-checked:bg-[#e02424] peer-focus-visible:ring-2 peer-focus-visible:ring-[#e02424] transition-all after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4 shadow-inner" />
                 </label>
               </div>
-              <span className="font-bold text-slate-700 text-xs tabular-nums">
+              <span className="font-bold text-slate-800 text-xs tabular-nums">
                 {cart.gstEnabled ? `₹${(cart.gstAmount || 0).toFixed(2)}` : "₹0.00"}
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-slate-500 text-xs">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Service Charge</span>
-              <span className="font-bold text-slate-800 text-xs">₹{(cart.serviceCharge || 0).toFixed(2)}</span>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Service Charge</span>
+              <span className="font-bold text-slate-800 text-xs tabular-nums">₹{(cart.serviceCharge || 0).toFixed(2)}</span>
             </div>
           </div>
 
           {/* Total Amount Payable */}
-          <div className="pt-1.5 border-t border-dashed border-slate-200 flex items-center justify-between">
-            <span className="text-xs font-black text-slate-500 uppercase tracking-wider">
+          <div className="pt-3 border-t border-dashed border-slate-200 flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
               Total Payable
             </span>
-            <span className="text-xl sm:text-2xl font-black text-[#e02424] tracking-tight">
+            <span className="text-2xl font-black text-[#e02424] tracking-tight tabular-nums">
               ₹{(cart.totalAmount || 0).toFixed(2)}
             </span>
           </div>
 
           {/* Live Kitchen Status Banner (if order is active in kitchen) */}
           {cart.status && cart.status !== "PENDING" && cart.status !== "COMPLETED" && cart.items.length > 0 && (
-            <div className="rounded-xl px-2.5 py-1.5 bg-slate-900 text-white flex items-center justify-between shadow-xs">
-              <div className="flex items-center gap-1.5 min-w-0">
+            <div className="rounded-xl px-3 py-2 bg-slate-900 text-white flex items-center justify-between gap-2 shadow-xs">
+              <div className="flex items-center gap-2 min-w-0">
                 <div
                   className={`w-2 h-2 rounded-full shrink-0 ${
                     cart.status === "READY"
@@ -1836,7 +1834,7 @@ function MenusContent() {
                       : "bg-red-400 animate-ping"
                   }`}
                 />
-                <p className="text-[11px] font-bold text-slate-200 truncate">
+                <p className="text-xs font-semibold text-slate-100 truncate">
                   {cart.status === "READY"
                     ? "Ready to Serve!"
                     : cart.status === "PREPARING"
@@ -1847,24 +1845,24 @@ function MenusContent() {
 
               <Link
                 href="/user-dashboard/kitchen"
-                className="rounded-lg bg-white/10 hover:bg-white/20 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-white transition flex items-center gap-1 cursor-pointer shrink-0 ml-1"
+                className="min-h-8 rounded-lg bg-white/15 hover:bg-white/25 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-white transition flex items-center gap-1 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <span>KDS</span>
-                <FiArrowRight size={10} />
+                <FiArrowRight size={12} />
               </Link>
             </div>
           )}
 
           {/* Actions: KOT / BILL / PAY */}
-          <div className="space-y-1.5 pt-0.5">
+          <div className="space-y-2">
             {hasPendingItems ? (
               <button
                 type="button"
                 onClick={handleSendKot}
                 disabled={cart.items.length === 0 || sendingKot || cart.status === "COMPLETED"}
-                className="w-full bg-[#e02424] hover:bg-red-700 text-white py-2.5 rounded-xl font-black uppercase tracking-wider text-xs transition-all shadow-md shadow-red-200 active:scale-95 flex items-center justify-center cursor-pointer disabled:opacity-40"
+                className="w-full min-h-11 bg-[#e02424] hover:bg-[#c81e1e] text-white px-4 py-2.5 rounded-xl font-bold uppercase tracking-wider text-xs transition-all shadow-sm active:scale-95 flex items-center justify-center cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] focus-visible:ring-offset-1"
               >
-                <RiFireLine className="mr-1.5 text-sm animate-pulse" />
+                <RiFireLine className="mr-1.5 text-base animate-pulse" />
                 {sendingKot
                   ? "Sending to Kitchen..."
                   : cart.status === "ORDERED" || cart.status === "PREPARING" || cart.status === "READY"
@@ -1873,15 +1871,15 @@ function MenusContent() {
               </button>
             ) : null}
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={handleDirectBillAndPrint}
                 disabled={cart.items.length === 0 || cart.status === "COMPLETED" || isBilling}
-                className="bg-slate-100 hover:bg-slate-200 text-slate-800 py-2 rounded-xl font-black uppercase tracking-wider text-[11px] transition-all flex items-center justify-center cursor-pointer disabled:opacity-40"
+                className="min-h-11 bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-200 px-3 py-2.5 rounded-xl font-bold uppercase tracking-wider text-xs transition-all flex items-center justify-center cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                 title="Print Bill Directly (TVS RP3160)"
               >
-                <FiPrinter className={`mr-1.5 text-xs ${isBilling ? "animate-spin text-[#e02424]" : ""}`} />
+                <FiPrinter className={`mr-1.5 text-sm ${isBilling ? "animate-spin text-[#e02424]" : ""}`} />
                 {isBilling ? "Printing..." : cart.billPrinted ? "Reprint Bill" : "Bill"}
               </button>
 
@@ -1889,9 +1887,9 @@ function MenusContent() {
                 type="button"
                 onClick={() => setShowPaymentModal(true)}
                 disabled={cart.items.length === 0 || cart.status === "COMPLETED"}
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-xl font-black uppercase tracking-wider text-[11px] transition-all shadow-md shadow-emerald-600/20 active:scale-95 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                className="w-full min-h-11 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2.5 rounded-xl font-bold uppercase tracking-wider text-xs transition-all shadow-sm active:scale-95 disabled:opacity-40 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
               >
-                <FiCheckCircle className="mr-1.5 text-xs" />
+                <FiCheckCircle className="mr-1.5 text-sm" />
                 Pay
               </button>
             </div>
@@ -2482,7 +2480,7 @@ function MenusContent() {
 
                   {/* Script Footer */}
                   <div className="text-center pt-2">
-                    <p className="italic font-bold text-slate-900 text-base font-serif">
+                    <p className="italic font-bold text-slate-900 text-base">
                       {branchReceiptInfo?.receiptFooter || "Thank you! Visit again...!!!"}
                     </p>
                     <div className="w-16 h-0.5 bg-red-600 rounded-full mx-auto mt-1" />

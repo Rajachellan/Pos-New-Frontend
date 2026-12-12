@@ -1,9 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Merriweather:ital,wght@0,300;0,400;0,700;0,900;1,300;1,400;1,700;1,900&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-serif: 'Merriweather', Georgia, serif;
-  --font-merriweather: 'Merriweather', Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-serif: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-mono: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-merriweather: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 }
 
 /* ========================================================================= */
@@ -58,7 +59,7 @@
 
 html,
 body {
-  font-family: 'Merriweather', Georgia, Cambria, 'Times New Roman', Times, serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -68,8 +69,20 @@ h2,
 h3,
 h4,
 h5,
+h6,
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
 h6 {
-  font-family: 'Merriweather', Georgia, serif;
   letter-spacing: -0.015em;
 }
 
@@ -290,4 +303,37 @@ h6 {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+}
+
+/* ========================================================================= */
+/* TV DISPLAY LIGHTWEIGHT ANIMATIONS                                         */
+/* ========================================================================= */
+@keyframes tvFlameGentle {
+  0%, 100% {
+    transform: scale(1) translateY(0);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.1) translateY(-1px);
+    opacity: 1;
+  }
+}
+
+.animate-tv-flame {
+  animation: tvFlameGentle 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes tvReadyGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35), 0 12px 24px -6px rgba(5, 150, 105, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(16, 185, 129, 0.16), 0 16px 32px -4px rgba(5, 150, 105, 0.5);
+  }
+}
+
+.animate-tv-ready-glow {
+  animation: tvReadyGlow 2.2s ease-in-out infinite;
+  will-change: box-shadow;
 }
