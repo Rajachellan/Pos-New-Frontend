@@ -13,7 +13,6 @@ import {
   FiPlus,
   FiMinus,
   FiTrash2,
-  FiEdit2,
   FiPrinter,
   FiCheckCircle,
   FiAlertCircle,
@@ -23,9 +22,10 @@ import {
   FiLayers,
   FiLock,
   FiShoppingBag,
+  FiGrid,
+  FiChevronDown,
 } from "react-icons/fi"
 import { RiFireLine } from "react-icons/ri"
-import { useAuth } from '@/src/app/context/AuthContext'
 import { sortTablesNaturally } from '../../utils/tableSort'
 import { getActiveBranchReceiptInfo, BranchReceiptInfo, generateThermalReceiptHtml } from '../../utils/receiptBranding'
 
@@ -141,12 +141,9 @@ const PosDishCard = React.memo(function PosDishCard({
   itemId,
   isBillLocked,
   canOrder,
-  canManageMenu,
   onAddItem,
   onUpdateQuantity,
   onCancelItemTarget,
-  onEditMenuItem,
-  onDeleteMenuItem,
 }: {
   item: MenuItem;
   isVegDish: boolean;
@@ -155,17 +152,14 @@ const PosDishCard = React.memo(function PosDishCard({
   itemId: string;
   isBillLocked: boolean;
   canOrder: boolean;
-  canManageMenu: boolean;
   onAddItem: (item: MenuItem) => void;
   onUpdateQuantity: (itemId: string, action: 'increase' | 'decrease', inCart?: CartItem) => void;
   onCancelItemTarget: (target: CartItem) => void;
-  onEditMenuItem: (item: MenuItem) => void;
-  onDeleteMenuItem: (item: MenuItem) => void;
 }) {
   return (
     <div
       onClick={() => {
-        if (canOrder && !inCart) {
+        if (!inCart || !canOrder) {
           onAddItem(item)
         }
       }}
@@ -173,8 +167,8 @@ const PosDishCard = React.memo(function PosDishCard({
         canOrder && qty > 0
           ? "bg-[#fdf2f2] border-2 border-[#e02424] shadow-sm cursor-default"
           : isVegDish
-          ? `bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-emerald-500 ${canOrder ? "cursor-pointer" : "cursor-default"}`
-          : `bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-red-400 ${canOrder ? "cursor-pointer" : "cursor-default"}`
+          ? "bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-emerald-500 cursor-pointer"
+          : "bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-red-400 cursor-pointer"
       }`}
     >
       <div className="min-w-0 space-y-1.5">
@@ -216,7 +210,7 @@ const PosDishCard = React.memo(function PosDishCard({
           ₹{Number(item.price).toFixed(2)}
         </span>
 
-        {canOrder && (qty > 0 ? (
+        {canOrder && qty > 0 ? (
           <div
             className="flex items-center bg-white rounded-xl p-0.5 border border-red-200 shadow-2xs shrink-0 min-h-[36px]"
             onClick={(e) => e.stopPropagation()}
@@ -261,32 +255,11 @@ const PosDishCard = React.memo(function PosDishCard({
                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200/70 hover:bg-emerald-600 hover:text-white hover:border-emerald-600"
                 : "bg-[#fdf2f2] text-[#e02424] border border-[#fde8e8] hover:bg-[#e02424] hover:text-white hover:border-[#e02424]"
             }`}
-            title="Add to order"
+            title={canOrder ? "Add to order" : "Select a table and add dish"}
           >
             <FiPlus size={15} />
             <span>Add</span>
           </button>
-        ))}
-
-        {!canOrder && canManageMenu && (
-          <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              onClick={() => onEditMenuItem(item)}
-              className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
-              title={`Edit ${item.name}`}
-            >
-              <FiEdit2 size={14} />
-            </button>
-            <button
-              type="button"
-              onClick={() => onDeleteMenuItem(item)}
-              className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-[#fdf2f2] hover:border-red-200 text-slate-500 hover:text-[#e02424] flex items-center justify-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
-              title={`Delete ${item.name}`}
-            >
-              <FiTrash2 size={14} />
-            </button>
-          </div>
         )}
       </div>
     </div>
@@ -305,11 +278,9 @@ function MenusContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const tableId = searchParams.get("tableId")
-  const { isAdmin } = useAuth()
 
   // Hydration-safe initial state (populated instantaneously on client mount from cache with zero SSR mismatch)
   const [menuItems, setMenuItems] = useState<MenuItem[]>([])
-  const [explicitCategories, setExplicitCategories] = useState<string[]>([])
   const [table, setTable] = useState<TableInfo | null>(null)
   const [allTables, setAllTables] = useState<TableInfo[]>([])
   const [cart, setCart] = useState<CartData>({
@@ -340,26 +311,10 @@ function MenusContent() {
   const [cancelBillReason, setCancelBillReason] = useState("")
   const [isCancellingBill, setIsCancellingBill] = useState(false)
 
-  // Admin Menu & Category Edit / Delete modals (only active in browse mode for Admin)
-  const [editingMenuItem, setEditingMenuItem] = useState<MenuItem | null>(null)
-  const [editDishName, setEditDishName] = useState("")
-  const [editDishPrice, setEditDishPrice] = useState("")
-  const [editDishCategory, setEditDishCategory] = useState("")
-  const [editDishFoodType, setEditDishFoodType] = useState<"VEG" | "NON_VEG">("VEG")
-  const [deletingMenuItem, setDeletingMenuItem] = useState<MenuItem | null>(null)
-
-  const [showAddCategoryModal, setShowAddCategoryModal] = useState(false)
-  const [newCategoryInput, setNewCategoryInput] = useState("")
-  const [editingCategoryTarget, setEditingCategoryTarget] = useState<string | null>(null)
-  const [editCategoryInput, setEditCategoryInput] = useState("")
-  const [deletingCategoryTarget, setDeletingCategoryTarget] = useState<{ name: string; count: number } | null>(null)
-  const [savingAdminAction, setSavingAdminAction] = useState(false)
-  const [adminToast, setAdminToast] = useState<string | null>(null)
-
-  const showAdminToast = useCallback((msg: string) => {
-    setAdminToast(msg)
-    setTimeout(() => setAdminToast((curr) => (curr === msg ? null : curr)), 3200)
-  }, [])
+  // Direct Table Assignment Modal (so staff can assign/switch a table and take bills directly inside POS Menu)
+  const [showTablePickerModal, setShowTablePickerModal] = useState(false)
+  const [pendingDishForTable, setPendingDishForTable] = useState<MenuItem | null>(null)
+  const [tablePickerSearch, setTablePickerSearch] = useState("")
 
   // Post-Bill Anti-Theft Lock: once the bill is printed, individual items CANNOT be removed/reduced (full bill cancel requires a logged reason)
   const isBillLocked = Boolean(cart.billPrinted) || cart.status === "COMPLETED"
@@ -474,20 +429,6 @@ function MenusContent() {
     }
   }
 
-  // Fetch Explicit Categories (so newly created empty categories also appear)
-  async function fetchCategoriesList() {
-    try {
-      const res = await api.get('/get/categories')
-      const raw = Array.isArray(res?.data?.data) ? res.data.data : []
-      setCached("categories", raw)
-      setExplicitCategories(
-        raw
-          .map((c: any) => String(c?.name || "").trim().toUpperCase())
-          .filter(Boolean)
-      )
-    } catch {}
-  }
-
   // Fetch Tables
   async function fetchTables() {
     try {
@@ -546,13 +487,6 @@ function MenusContent() {
       setLoading(false)
     }
 
-    const cachedCats = getCached<{ _id: string; name: string }[]>("categories")
-    if (Array.isArray(cachedCats) && cachedCats.length > 0) {
-      setExplicitCategories(
-        cachedCats.map((c) => String(c?.name || "").trim().toUpperCase()).filter(Boolean)
-      )
-    }
-
     const branchKey = getSelectedBranchKey()
     const cachedTables = getCached<TableInfo[]>(`tables:${branchKey}`)
     if (Array.isArray(cachedTables) && cachedTables.length > 0) {
@@ -592,11 +526,10 @@ function MenusContent() {
       }
       const needsMenuFetch = cachedMenus.length === 0 || !isCacheFresh("menus", 2 * 60 * 1000)
       const menuPromise = needsMenuFetch ? fetchMenus() : Promise.resolve()
-      const catPromise = !isCacheFresh("categories", 2 * 60 * 1000) ? fetchCategoriesList() : Promise.resolve()
       const tablePromise = fetchTables()
       const cartPromise = tableId ? fetchCart(tableId) : Promise.resolve()
 
-      await Promise.allSettled([menuPromise, catPromise, tablePromise, cartPromise])
+      await Promise.allSettled([menuPromise, tablePromise, cartPromise])
       setLoading(false)
     }
     init()
@@ -612,198 +545,6 @@ function MenusContent() {
 
   // Active table ID
   const activeTableId = table?._id || tableId || ""
-  const canManageMenu = !activeTableId && isAdmin()
-
-  // Admin: Open Edit Dish modal
-  const openEditMenuItem = useCallback((item: MenuItem) => {
-    setEditingMenuItem(item)
-    setEditDishName(item.name || "")
-    setEditDishPrice(String(item.price ?? ""))
-    setEditDishCategory((item.category || "").toUpperCase())
-    const isVeg = item._isVeg !== undefined ? item._isVeg : computeIsDishVeg(item)
-    setEditDishFoodType(isVeg ? "VEG" : "NON_VEG")
-  }, [])
-
-  const openDeleteMenuItem = useCallback((item: MenuItem) => {
-    setDeletingMenuItem(item)
-  }, [])
-
-  // Admin: Save Dish Edit
-  async function handleSaveDishEdit(e: React.FormEvent) {
-    e.preventDefault()
-    if (!editingMenuItem) return
-    const trimmedName = editDishName.trim()
-    const parsedPrice = Number(editDishPrice)
-    const trimmedCat = editDishCategory.trim().toUpperCase()
-    if (!trimmedName || Number.isNaN(parsedPrice) || parsedPrice < 0 || !trimmedCat) return
-
-    setSavingAdminAction(true)
-    try {
-      const res = await api.put(`/menu/${editingMenuItem._id}`, {
-        name: trimmedName,
-        price: parsedPrice,
-        category: trimmedCat,
-        foodType: editDishFoodType,
-      })
-      const updatedDoc = res?.data?.data
-      setMenuItems((prev) => {
-        const next = prev.map((m) =>
-          m._id === editingMenuItem._id
-            ? {
-                ...m,
-                name: updatedDoc?.name || trimmedName,
-                price: updatedDoc?.price ?? parsedPrice,
-                category: (updatedDoc?.category || trimmedCat).toUpperCase(),
-                foodType: updatedDoc?.foodType || editDishFoodType,
-                _isVeg: editDishFoodType === "VEG",
-              }
-            : m
-        )
-        globalCachedMenus = next
-        setCached("menus", next)
-        return next
-      })
-      if (!explicitCategories.includes(trimmedCat)) {
-        setExplicitCategories((prev) => Array.from(new Set([...prev, trimmedCat])).sort())
-      }
-      setEditingMenuItem(null)
-      showAdminToast(`Updated "${trimmedName}"`)
-    } catch (err) {
-      const axiosErr = err as AxiosError<{ message?: string }>
-      alert(axiosErr.response?.data?.message || "Failed to update menu item.")
-    } finally {
-      setSavingAdminAction(false)
-    }
-  }
-
-  // Admin: Confirm Delete Dish
-  async function handleConfirmDeleteDish() {
-    if (!deletingMenuItem) return
-    setSavingAdminAction(true)
-    try {
-      await api.delete(`/menu/${deletingMenuItem._id}`)
-      const targetId = deletingMenuItem._id
-      const targetName = deletingMenuItem.name
-      setMenuItems((prev) => {
-        const next = prev.filter((m) => m._id !== targetId)
-        globalCachedMenus = next
-        setCached("menus", next)
-        return next
-      })
-      setDeletingMenuItem(null)
-      showAdminToast(`Deleted "${targetName}"`)
-    } catch (err) {
-      const axiosErr = err as AxiosError<{ message?: string }>
-      alert(axiosErr.response?.data?.message || "Failed to delete menu item.")
-    } finally {
-      setSavingAdminAction(false)
-    }
-  }
-
-  // Admin: Add New Category
-  async function handleAddCategory(e: React.FormEvent) {
-    e.preventDefault()
-    const trimmed = newCategoryInput.trim().toUpperCase()
-    if (!trimmed) return
-    setSavingAdminAction(true)
-    try {
-      await api.post('/add/category', { name: trimmed })
-      setExplicitCategories((prev) => Array.from(new Set([...prev, trimmed])).sort())
-      invalidatePosCache("categories")
-      setNewCategoryInput("")
-      setShowAddCategoryModal(false)
-      showAdminToast(`Category "${trimmed}" added`)
-    } catch (err) {
-      const axiosErr = err as AxiosError<{ message?: string }>
-      alert(axiosErr.response?.data?.message || "Failed to add category.")
-    } finally {
-      setSavingAdminAction(false)
-    }
-  }
-
-  // Admin: Rename Category (updates category + all dishes inside it)
-  async function handleRenameCategory(e: React.FormEvent) {
-    e.preventDefault()
-    if (!editingCategoryTarget) return
-    const oldUpper = editingCategoryTarget.trim().toUpperCase()
-    const newUpper = editCategoryInput.trim().toUpperCase()
-    if (!newUpper || newUpper === oldUpper) {
-      setEditingCategoryTarget(null)
-      return
-    }
-    setSavingAdminAction(true)
-    try {
-      await api.put(`/category/${encodeURIComponent(oldUpper)}`, { name: newUpper })
-      setMenuItems((prev) => {
-        const next = prev.map((m) =>
-          (m.category || "").trim().toUpperCase() === oldUpper
-            ? { ...m, category: newUpper }
-            : m
-        )
-        globalCachedMenus = next
-        setCached("menus", next)
-        return next
-      })
-      setExplicitCategories((prev) =>
-        Array.from(new Set(prev.map((c) => (c === oldUpper ? newUpper : c)))).sort()
-      )
-      if (selectedCategory.trim().toLowerCase() === oldUpper.toLowerCase()) {
-        setSelectedCategory(newUpper.toLowerCase())
-      }
-      invalidatePosCache("categories")
-      setEditingCategoryTarget(null)
-      showAdminToast(`Category renamed to "${newUpper}"`)
-    } catch (err) {
-      const axiosErr = err as AxiosError<{ message?: string }>
-      alert(axiosErr.response?.data?.message || "Failed to rename category.")
-    } finally {
-      setSavingAdminAction(false)
-    }
-  }
-
-  // Admin: Delete Category (either delete dishes too OR move dishes to GENERAL)
-  async function handleConfirmDeleteCategory(deleteDishes: boolean) {
-    if (!deletingCategoryTarget) return
-    const targetUpper = deletingCategoryTarget.name.trim().toUpperCase()
-    setSavingAdminAction(true)
-    try {
-      await api.delete(`/category/${encodeURIComponent(targetUpper)}?deleteDishes=${deleteDishes}`)
-      setMenuItems((prev) => {
-        const next = deleteDishes
-          ? prev.filter((m) => (m.category || "").trim().toUpperCase() !== targetUpper)
-          : prev.map((m) =>
-              (m.category || "").trim().toUpperCase() === targetUpper
-                ? { ...m, category: "GENERAL" }
-                : m
-            )
-        globalCachedMenus = next
-        setCached("menus", next)
-        return next
-      })
-      setExplicitCategories((prev) => {
-        const filtered = prev.filter((c) => c !== targetUpper)
-        if (!deleteDishes && deletingCategoryTarget.count > 0 && !filtered.includes("GENERAL")) {
-          filtered.push("GENERAL")
-        }
-        return filtered.sort()
-      })
-      if (selectedCategory.trim().toLowerCase() === targetUpper.toLowerCase()) {
-        setSelectedCategory("all")
-      }
-      invalidatePosCache("categories")
-      setDeletingCategoryTarget(null)
-      showAdminToast(
-        deleteDishes
-          ? `Deleted category "${targetUpper}" and its dishes`
-          : `Deleted category "${targetUpper}" (dishes moved to GENERAL)`
-      )
-    } catch (err) {
-      const axiosErr = err as AxiosError<{ message?: string }>
-      alert(axiosErr.response?.data?.message || "Failed to delete category.")
-    } finally {
-      setSavingAdminAction(false)
-    }
-  }
 
   // When active table changes (skip duplicate fetch if init() already fetched this exact tableId)
   useEffect(() => {
@@ -822,16 +563,6 @@ function MenusContent() {
     const counts: Record<string, number> = {}
     let vegCount = 0
     let nonVegCount = 0
-
-    explicitCategories.forEach((catName) => {
-      const trimmed = catName.trim()
-      if (trimmed) {
-        const lowerKey = trimmed.toLowerCase()
-        if (!categoryMap.has(lowerKey)) {
-          categoryMap.set(lowerKey, trimmed.toUpperCase())
-        }
-      }
-    })
 
     menuItems.forEach((item) => {
       const isVeg = item._isVeg !== undefined ? item._isVeg : computeIsDishVeg(item)
@@ -854,7 +585,7 @@ function MenusContent() {
       totalVegCount: vegCount,
       totalNonVegCount: nonVegCount,
     }
-  }, [menuItems, explicitCategories])
+  }, [menuItems])
 
   // Helper to detect if a dish is Vegetarian or Non-Vegetarian
   function isDishVeg(item: MenuItem): boolean {
@@ -923,12 +654,8 @@ function MenusContent() {
   const nonVegDishes = useMemo(() => filteredMenuItems.filter((m) => !isDishVeg(m)), [filteredMenuItems])
 
   // Add Item to Order (Instant 0ms Optimistic UI + background server sync)
-  const handleAddItem = useCallback(async (menuItem: MenuItem) => {
-    if (!activeTableId) {
-      alert("Please select a dining table first.")
-      return
-    }
-
+  // If no table is assigned yet, opens the Assign Table picker and adds the dish automatically once a table is chosen!
+  const addItemToTable = useCallback(async (targetTableId: string, menuItem: MenuItem) => {
     setCart((prev) => {
       const existingIdx = prev.items.findIndex((it) => {
         const mId = typeof it.menuId === "object" ? it.menuId?._id : it.menuId
@@ -952,25 +679,114 @@ function MenusContent() {
               },
             ]
       const updated = recalcOptimisticCart(nextItems, prev.gstEnabled, prev.serviceCharge, prev)
-      setCached(`cart:${activeTableId}`, updated, false)
+      setCached(`cart:${targetTableId}`, updated, false)
       return updated
     })
 
     try {
       const res = await api.post('/add/cart', {
-        tableId: activeTableId,
+        tableId: targetTableId,
         menuId: menuItem._id,
         quantity: 1,
       })
       if (res?.data?.data) {
         setCart(res.data.data)
-        setCached(`cart:${activeTableId}`, res.data.data, false)
+        setCached(`cart:${targetTableId}`, res.data.data, false)
       }
     } catch (err) {
       console.error("Failed to add item to cart", err)
-      fetchCart(activeTableId)
+      fetchCart(targetTableId)
     }
-  }, [activeTableId])
+  }, [])
+
+  const handleAddItem = useCallback(async (menuItem: MenuItem) => {
+    if (!activeTableId) {
+      setPendingDishForTable(menuItem)
+      setTablePickerSearch("")
+      setShowTablePickerModal(true)
+      fetchTables()
+      return
+    }
+    await addItemToTable(activeTableId, menuItem)
+  }, [activeTableId, addItemToTable])
+
+  // Assign or switch table directly from POS Menu
+  const handleAssignTableFromMenu = async (chosenTable: TableInfo) => {
+    const dishToAdd = pendingDishForTable
+    setShowTablePickerModal(false)
+    setPendingDishForTable(null)
+    setTablePickerSearch("")
+
+    setTable(chosenTable)
+    lastFetchedCartTableRef.current = chosenTable._id
+
+    // Sync URL without full reload so Order Details panel opens and persists cleanly
+    router.replace(
+      `/user-dashboard/menus?tableId=${chosenTable._id}&tableNumber=${encodeURIComponent(chosenTable.tableNumber)}`,
+      { scroll: false }
+    )
+
+    // Hydrate cached cart for the chosen table immediately
+    const cachedCart = getCached<CartData>(`cart:${chosenTable._id}`, 60 * 1000)
+    if (cachedCart && cachedCart.status !== "COMPLETED") {
+      setCart(cachedCart)
+    } else {
+      setCart({
+        tableId: chosenTable._id,
+        items: [],
+        subtotal: 0,
+        gstEnabled: true,
+        gstAmount: 0,
+        serviceCharge: 0,
+        totalAmount: 0,
+        status: "PENDING",
+      })
+    }
+
+    if (dishToAdd) {
+      // Load existing table cart first (if occupied), then add the selected dish
+      await fetchCart(chosenTable._id)
+      await addItemToTable(chosenTable._id, dishToAdd)
+    } else {
+      await fetchCart(chosenTable._id)
+    }
+  }
+
+  // Clear assigned table and return to browse-only full-width POS Menu
+  const handleClearAssignedTable = () => {
+    setShowTablePickerModal(false)
+    setPendingDishForTable(null)
+    setTable(null)
+    lastFetchedCartTableRef.current = ""
+    setCart({
+      items: [],
+      subtotal: 0,
+      gstEnabled: true,
+      gstAmount: 0,
+      serviceCharge: 0,
+      totalAmount: 0,
+      status: "PENDING",
+    })
+    router.replace('/user-dashboard/menus', { scroll: false })
+  }
+
+  // Group tables by area for the quick Assign Table modal
+  const groupedTablesForPicker = useMemo(() => {
+    const q = tablePickerSearch.trim().toLowerCase()
+    const filtered = allTables.filter((t) => {
+      if (!q) return true
+      const num = (t.tableNumber || "").toLowerCase()
+      const area = (t.areaName?.areaName || "").toLowerCase()
+      return num.includes(q) || `t${num}`.includes(q) || area.includes(q)
+    })
+    const groups = new Map<string, TableInfo[]>()
+    filtered.forEach((t) => {
+      const area = t.areaName?.areaName || "Dining Area"
+      if (!groups.has(area)) groups.set(area, [])
+      groups.get(area)!.push(t)
+    })
+    return Array.from(groups.entries())
+  }, [allTables, tablePickerSearch])
 
   // Add Manual Item
   async function handleAddManualItem(e: React.FormEvent) {
@@ -1437,12 +1253,9 @@ function MenusContent() {
         itemId={itemId}
         isBillLocked={isBillLocked}
         canOrder={Boolean(activeTableId)}
-        canManageMenu={canManageMenu}
         onAddItem={handleAddItem}
         onUpdateQuantity={handleUpdateQuantity}
         onCancelItemTarget={handleCancelItemTarget}
-        onEditMenuItem={openEditMenuItem}
-        onDeleteMenuItem={openDeleteMenuItem}
       />
     )
   }
@@ -1469,6 +1282,27 @@ function MenusContent() {
             </h2>
 
             <div className="flex flex-wrap items-center gap-2 min-w-0">
+              {/* Direct Assign / Switch Table Button inside POS Menu */}
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingDishForTable(null)
+                  setTablePickerSearch("")
+                  setShowTablePickerModal(true)
+                  fetchTables()
+                }}
+                className={`min-h-10 px-3.5 py-2 text-xs font-bold transition flex items-center gap-1.5 rounded-xl shadow-2xs cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] ${
+                  activeTableId
+                    ? "bg-slate-900 hover:bg-slate-800 text-white border border-slate-900"
+                    : "bg-[#e02424] hover:bg-[#c81e1e] text-white border border-[#e02424]"
+                }`}
+                title={activeTableId ? "Switch assigned table" : "Assign a table to start taking orders & billing"}
+              >
+                <FiGrid size={14} className="shrink-0" />
+                <span>{activeTableId ? `Table ${tableDisplayNum}` : "Assign Table"}</span>
+                <FiChevronDown size={13} className="shrink-0 opacity-85" />
+              </button>
+
               <button
                 type="button"
                 onClick={() => navigateToTables()}
@@ -1632,24 +1466,9 @@ function MenusContent() {
                 <FiLayers className="text-[#e02424] shrink-0" size={15} />
                 <span>Categories</span>
               </span>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {canManageMenu && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNewCategoryInput("")
-                      setShowAddCategoryModal(true)
-                    }}
-                    className="w-7 h-7 rounded-lg bg-[#fdf2f2] hover:bg-[#e02424] text-[#e02424] hover:text-white border border-[#fde8e8] flex items-center justify-center transition cursor-pointer"
-                    title="Add new category"
-                  >
-                    <FiPlus size={14} />
-                  </button>
-                )}
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shrink-0 tabular-nums">
-                  {categories.length + 1}
-                </span>
-              </div>
+              <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shrink-0 tabular-nums">
+                {categories.length + 1}
+              </span>
             </div>
 
             {/* Scrollable category list (scrollbar hidden, scrolling preserved) */}
@@ -1681,71 +1500,29 @@ function MenusContent() {
                 const isSelected = selectedCategory.trim().toLowerCase() === normalized
 
                 return (
-                  <div
+                  <button
                     key={cat}
-                    className={`group w-full min-h-10 flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl text-[14px] font-semibold uppercase tracking-wide transition text-left ${
+                    type="button"
+                    onClick={() => handleSelectCategory(cat)}
+                    className={`w-full min-h-10 flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[14px] font-semibold uppercase tracking-wide transition cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] ${
                       isSelected
                         ? "bg-[#e02424] text-white shadow-xs"
                         : "text-slate-700 hover:bg-slate-200/70 hover:text-slate-900"
                     }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => handleSelectCategory(cat)}
-                      className="flex-1 min-w-0 text-left cursor-pointer focus-visible:outline-none"
+                    <span className="leading-snug whitespace-normal break-words" title={cat}>
+                      {cat}
+                    </span>
+                    <span
+                      className={`text-xs px-2 py-0.5 rounded-full font-bold shrink-0 tabular-nums ${
+                        isSelected
+                          ? "bg-white/25 text-white"
+                          : "bg-slate-200/90 text-slate-700"
+                      }`}
                     >
-                      <span className="leading-snug whitespace-normal break-words block" title={cat}>
-                        {cat}
-                      </span>
-                    </button>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      {canManageMenu && (
-                        <div className="flex items-center gap-0.5 opacity-70 group-hover:opacity-100 transition-opacity">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setEditingCategoryTarget(cat)
-                              setEditCategoryInput(cat)
-                            }}
-                            className={`w-6 h-6 rounded-md flex items-center justify-center transition cursor-pointer ${
-                              isSelected
-                                ? "hover:bg-white/25 text-white"
-                                : "hover:bg-white text-slate-500 hover:text-slate-900"
-                            }`}
-                            title={`Rename ${cat}`}
-                          >
-                            <FiEdit2 size={12} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setDeletingCategoryTarget({ name: cat, count })
-                            }}
-                            className={`w-6 h-6 rounded-md flex items-center justify-center transition cursor-pointer ${
-                              isSelected
-                                ? "hover:bg-white/25 text-white"
-                                : "hover:bg-red-50 text-slate-500 hover:text-[#e02424]"
-                            }`}
-                            title={`Delete ${cat}`}
-                          >
-                            <FiTrash2 size={12} />
-                          </button>
-                        </div>
-                      )}
-                      <span
-                        className={`text-xs px-2 py-0.5 rounded-full font-bold shrink-0 tabular-nums ${
-                          isSelected
-                            ? "bg-white/25 text-white"
-                            : "bg-slate-200/90 text-slate-700"
-                        }`}
-                      >
-                        {count}
-                      </span>
-                    </div>
-                  </div>
+                      {count}
+                    </span>
+                  </button>
                 )
               })}
             </div>
@@ -1928,9 +1705,19 @@ function MenusContent() {
         <div className="px-3 py-2 bg-white border-b border-slate-200 space-y-1.5 shrink-0 min-w-0 z-20">
           <div className="flex items-center justify-between gap-2 min-w-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 bg-[#e02424] rounded-lg flex items-center justify-center text-white shadow-xs shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingDishForTable(null)
+                  setTablePickerSearch("")
+                  setShowTablePickerModal(true)
+                  fetchTables()
+                }}
+                className="w-8 h-8 bg-[#e02424] hover:bg-[#c81e1e] rounded-lg flex items-center justify-center text-white shadow-xs shrink-0 transition cursor-pointer"
+                title="Click to switch table"
+              >
                 <span className="text-[11px] font-extrabold leading-none">{tableDisplayNum}</span>
-              </div>
+              </button>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <h2 className="text-[13px] font-bold text-slate-900 tracking-tight leading-tight">Order Details</h2>
@@ -2921,26 +2708,14 @@ function MenusContent() {
         })()}
       </AnimatePresence>
 
-      {/* ADMIN TOAST NOTIFICATION */}
+      {/* ASSIGN / SWITCH TABLE MODAL (Direct table selection & billing right inside POS Menu) */}
       <AnimatePresence>
-        {adminToast && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 12 }}
-            className="fixed bottom-5 right-5 z-[120] flex items-center gap-2 rounded-xl bg-slate-900 text-white px-4 py-2.5 text-[13px] font-semibold shadow-xl border border-slate-700"
-          >
-            <FiCheckCircle size={15} className="text-emerald-400 shrink-0" />
-            <span>{adminToast}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ADMIN MODAL: EDIT MENU ITEM */}
-      <AnimatePresence>
-        {editingMenuItem && (
+        {showTablePickerModal && (
           <div
-            onClick={() => setEditingMenuItem(null)}
+            onClick={() => {
+              setShowTablePickerModal(false)
+              setPendingDishForTable(null)
+            }}
             className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs font-sans"
           >
             <motion.div
@@ -2949,426 +2724,157 @@ function MenusContent() {
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
               transition={{ duration: 0.16 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl w-full max-w-[440px] shadow-2xl overflow-hidden border border-slate-200"
+              className="bg-white rounded-2xl w-full max-w-[560px] max-h-[84vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200"
             >
-              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
+              {/* Header */}
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-[#fdf2f2] border border-[#fde8e8] text-[#e02424] flex items-center justify-center shrink-0">
-                    <FiEdit2 size={18} />
+                    <FiGrid size={18} />
                   </div>
-                  <div>
-                    <h3 className="text-[16px] font-bold text-slate-900 leading-snug">Edit Menu Item</h3>
-                    <p className="text-[12px] text-slate-500 font-medium">Update dish name, price, category, or diet</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setEditingMenuItem(null)}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                >
-                  <FiX size={18} />
-                </button>
-              </div>
-
-              <form onSubmit={handleSaveDishEdit}>
-                <div className="p-5 space-y-4">
-                  <div className="space-y-1.5">
-                    <label className="text-[12px] font-semibold text-slate-700 block">Dish Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={editDishName}
-                      onChange={(e) => setEditDishName(e.target.value)}
-                      className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]/25 focus:border-[#e02424] text-[14px] font-medium text-slate-900"
-                      placeholder="Enter dish name"
-                      autoFocus
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <label className="text-[12px] font-semibold text-slate-700 block">Price (₹)</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        required
-                        value={editDishPrice}
-                        onChange={(e) => setEditDishPrice(e.target.value)}
-                        className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]/25 focus:border-[#e02424] text-[14px] font-semibold text-slate-900 tabular-nums"
-                        placeholder="0.00"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-[12px] font-semibold text-slate-700 block">Diet Type</label>
-                      <div className="grid grid-cols-2 gap-1.5 h-10">
-                        <button
-                          type="button"
-                          onClick={() => setEditDishFoodType("VEG")}
-                          className={`rounded-xl text-[12px] font-bold border transition cursor-pointer ${
-                            editDishFoodType === "VEG"
-                              ? "bg-emerald-600 text-white border-emerald-600"
-                              : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-emerald-50"
-                          }`}
-                        >
-                          Veg
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditDishFoodType("NON_VEG")}
-                          className={`rounded-xl text-[12px] font-bold border transition cursor-pointer ${
-                            editDishFoodType === "NON_VEG"
-                              ? "bg-rose-700 text-white border-rose-700"
-                              : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-rose-50"
-                          }`}
-                        >
-                          Non-Veg
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-[12px] font-semibold text-slate-700 block">Category</label>
-                    <input
-                      type="text"
-                      list="pos-edit-category-list"
-                      required
-                      value={editDishCategory}
-                      onChange={(e) => setEditDishCategory(e.target.value)}
-                      className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]/25 focus:border-[#e02424] text-[14px] font-medium text-slate-900 uppercase"
-                      placeholder="Select or type category"
-                    />
-                    <datalist id="pos-edit-category-list">
-                      {categories.map((cat) => (
-                        <option key={cat} value={cat} />
-                      ))}
-                    </datalist>
-                  </div>
-                </div>
-
-                <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setEditingMenuItem(null)}
-                    className="h-10 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[13px] transition cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={savingAdminAction}
-                    className="h-10 px-4 rounded-xl bg-[#e02424] hover:bg-[#c81e1e] text-white font-semibold text-[13px] transition cursor-pointer shadow-xs disabled:opacity-50"
-                  >
-                    {savingAdminAction ? "Saving..." : "Save Changes"}
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* ADMIN MODAL: DELETE MENU ITEM */}
-      <AnimatePresence>
-        {deletingMenuItem && (
-          <div
-            onClick={() => setDeletingMenuItem(null)}
-            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs font-sans"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={{ duration: 0.16 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl w-full max-w-[420px] shadow-2xl overflow-hidden border border-slate-200"
-            >
-              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#fdf2f2] border border-[#fde8e8] text-[#e02424] flex items-center justify-center shrink-0">
-                    <FiTrash2 size={18} />
-                  </div>
-                  <div>
-                    <h3 className="text-[16px] font-bold text-slate-900 leading-snug">Delete Menu Item</h3>
-                    <p className="text-[12px] text-slate-500 font-medium">This permanently removes the dish from the menu</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDeletingMenuItem(null)}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                >
-                  <FiX size={18} />
-                </button>
-              </div>
-
-              <div className="p-5">
-                <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-4 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                      {deletingMenuItem.category || "Menu Item"}
+                    <h3 className="text-[16px] font-bold text-slate-900 leading-snug">
+                      {pendingDishForTable
+                        ? "Assign Table to Add Dish"
+                        : activeTableId
+                        ? "Switch Assigned Table"
+                        : "Assign a Table"}
+                    </h3>
+                    <p className="text-[12px] text-slate-500 font-medium truncate">
+                      {pendingDishForTable
+                        ? `Select a table to add "${pendingDishForTable.name}" (₹${Number(pendingDishForTable.price).toFixed(2)})`
+                        : "Pick any table below to start taking orders and billing"}
                     </p>
-                    <h4 className="text-[15px] font-bold text-slate-900 mt-0.5 break-words">
-                      {deletingMenuItem.name}
-                    </h4>
                   </div>
-                  <span className="text-[16px] font-bold text-[#e02424] tabular-nums shrink-0">
-                    ₹{Number(deletingMenuItem.price).toFixed(2)}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowTablePickerModal(false)
+                    setPendingDishForTable(null)
+                  }}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer shrink-0"
+                >
+                  <FiX size={18} />
+                </button>
+              </div>
+
+              {/* Search & Legend */}
+              <div className="px-5 py-3 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div className="relative flex-1 min-w-[180px]">
+                  <FiSearch size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={tablePickerSearch}
+                    onChange={(e) => setTablePickerSearch(e.target.value)}
+                    placeholder="Search table or floor..."
+                    className="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-200 bg-white text-[13px] text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#e02424]/25 focus:border-[#e02424]"
+                    autoFocus
+                  />
+                </div>
+                <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-600 shrink-0">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                    Available
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#e02424]" />
+                    Occupied
                   </span>
                 </div>
               </div>
 
-              <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setDeletingMenuItem(null)}
-                  className="h-10 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[13px] transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={savingAdminAction}
-                  onClick={handleConfirmDeleteDish}
-                  className="h-10 px-4 rounded-xl bg-[#e02424] hover:bg-[#c81e1e] text-white font-semibold text-[13px] flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  <FiTrash2 size={14} />
-                  <span>{savingAdminAction ? "Deleting..." : "Delete Dish"}</span>
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* ADMIN MODAL: ADD CATEGORY */}
-      <AnimatePresence>
-        {showAddCategoryModal && (
-          <div
-            onClick={() => setShowAddCategoryModal(false)}
-            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs font-sans"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={{ duration: 0.16 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl w-full max-w-[400px] shadow-2xl overflow-hidden border border-slate-200"
-            >
-              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#fdf2f2] border border-[#fde8e8] text-[#e02424] flex items-center justify-center shrink-0">
-                    <FiLayers size={18} />
+              {/* Tables Grid */}
+              <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
+                {groupedTablesForPicker.length === 0 ? (
+                  <div className="py-10 text-center text-[13px] text-slate-500">
+                    No dining tables found.
                   </div>
-                  <div>
-                    <h3 className="text-[16px] font-bold text-slate-900 leading-snug">Add Category</h3>
-                    <p className="text-[12px] text-slate-500 font-medium">Create a new menu category</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAddCategoryModal(false)}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                >
-                  <FiX size={18} />
-                </button>
+                ) : (
+                  groupedTablesForPicker.map(([areaName, areaTables]) => (
+                    <div key={areaName} className="space-y-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        {areaName} ({areaTables.length})
+                      </p>
+                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+                        {areaTables.map((t) => {
+                          const isOccupied = t.availabilityStatus === "OCCUPIED"
+                          const isCurrent = t._id === activeTableId
+                          const displayCode = t.tableNumber?.toUpperCase().startsWith("T")
+                            ? t.tableNumber.toUpperCase()
+                            : `T${t.tableNumber}`
+
+                          return (
+                            <button
+                              key={t._id}
+                              type="button"
+                              onClick={() => handleAssignTableFromMenu(t)}
+                              className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between gap-1.5 active:scale-[0.98] ${
+                                isCurrent
+                                  ? "bg-slate-900 text-white border-slate-900 shadow-sm"
+                                  : isOccupied
+                                  ? "bg-[#fdf2f2] hover:bg-[#fde8e8] border-red-200 text-slate-900"
+                                  : "bg-white hover:bg-emerald-50/70 border-slate-200 hover:border-emerald-400 text-slate-900"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-[15px] font-bold tabular-nums leading-none">
+                                  {displayCode}
+                                </span>
+                                <span
+                                  className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                                    isCurrent
+                                      ? "bg-amber-400"
+                                      : isOccupied
+                                      ? "bg-[#e02424]"
+                                      : "bg-emerald-500"
+                                  }`}
+                                />
+                              </div>
+                              <span
+                                className={`text-[11px] font-semibold uppercase leading-none ${
+                                  isCurrent
+                                    ? "text-slate-300"
+                                    : isOccupied
+                                    ? "text-[#e02424]"
+                                    : "text-emerald-700"
+                                }`}
+                              >
+                                {isCurrent ? "Selected" : isOccupied ? "Occupied" : "Available"}
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
 
-              <form onSubmit={handleAddCategory}>
-                <div className="p-5 space-y-1.5">
-                  <label className="text-[12px] font-semibold text-slate-700 block">Category Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={newCategoryInput}
-                    onChange={(e) => setNewCategoryInput(e.target.value)}
-                    className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]/25 focus:border-[#e02424] text-[14px] font-medium text-slate-900 uppercase"
-                    placeholder="e.g. STARTERS, BIRIYANI"
-                    autoFocus
-                  />
-                </div>
-                <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 grid grid-cols-2 gap-2.5">
+              {/* Footer */}
+              <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between gap-2.5 shrink-0">
+                {activeTableId ? (
                   <button
                     type="button"
-                    onClick={() => setShowAddCategoryModal(false)}
-                    className="h-10 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[13px] transition cursor-pointer"
+                    onClick={handleClearAssignedTable}
+                    className="h-9 px-3.5 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-semibold text-[12px] transition cursor-pointer"
                   >
-                    Cancel
+                    Unassign Table (Menu Only)
                   </button>
-                  <button
-                    type="submit"
-                    disabled={savingAdminAction || !newCategoryInput.trim()}
-                    className="h-10 px-4 rounded-xl bg-[#e02424] hover:bg-[#c81e1e] text-white font-semibold text-[13px] transition cursor-pointer shadow-xs disabled:opacity-50"
-                  >
-                    {savingAdminAction ? "Adding..." : "Add Category"}
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* ADMIN MODAL: RENAME CATEGORY */}
-      <AnimatePresence>
-        {editingCategoryTarget && (
-          <div
-            onClick={() => setEditingCategoryTarget(null)}
-            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs font-sans"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={{ duration: 0.16 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl w-full max-w-[420px] shadow-2xl overflow-hidden border border-slate-200"
-            >
-              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#fdf2f2] border border-[#fde8e8] text-[#e02424] flex items-center justify-center shrink-0">
-                    <FiEdit2 size={18} />
-                  </div>
-                  <div>
-                    <h3 className="text-[16px] font-bold text-slate-900 leading-snug">Rename Category</h3>
-                    <p className="text-[12px] text-slate-500 font-medium">All dishes in this category will update automatically</p>
-                  </div>
-                </div>
+                ) : (
+                  <span className="text-[12px] text-slate-500 font-medium">
+                    Tap a table to open its Order Details
+                  </span>
+                )}
                 <button
                   type="button"
-                  onClick={() => setEditingCategoryTarget(null)}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                  onClick={() => {
+                    setShowTablePickerModal(false)
+                    setPendingDishForTable(null)
+                  }}
+                  className="h-9 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[13px] transition cursor-pointer"
                 >
-                  <FiX size={18} />
-                </button>
-              </div>
-
-              <form onSubmit={handleRenameCategory}>
-                <div className="p-5 space-y-3">
-                  <div className="text-[12px] text-slate-500">
-                    Current name: <strong className="text-slate-800">{editingCategoryTarget}</strong>
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-[12px] font-semibold text-slate-700 block">New Category Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={editCategoryInput}
-                      onChange={(e) => setEditCategoryInput(e.target.value)}
-                      className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]/25 focus:border-[#e02424] text-[14px] font-medium text-slate-900 uppercase"
-                      autoFocus
-                    />
-                  </div>
-                </div>
-
-                <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setEditingCategoryTarget(null)}
-                    className="h-10 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[13px] transition cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={savingAdminAction || !editCategoryInput.trim()}
-                    className="h-10 px-4 rounded-xl bg-[#e02424] hover:bg-[#c81e1e] text-white font-semibold text-[13px] transition cursor-pointer shadow-xs disabled:opacity-50"
-                  >
-                    {savingAdminAction ? "Saving..." : "Rename Category"}
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* ADMIN MODAL: DELETE CATEGORY */}
-      <AnimatePresence>
-        {deletingCategoryTarget && (
-          <div
-            onClick={() => setDeletingCategoryTarget(null)}
-            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs font-sans"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={{ duration: 0.16 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl w-full max-w-[440px] shadow-2xl overflow-hidden border border-slate-200"
-            >
-              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#fdf2f2] border border-[#fde8e8] text-[#e02424] flex items-center justify-center shrink-0">
-                    <FiTrash2 size={18} />
-                  </div>
-                  <div>
-                    <h3 className="text-[16px] font-bold text-slate-900 leading-snug">Delete Category</h3>
-                    <p className="text-[12px] text-slate-500 font-medium">
-                      {deletingCategoryTarget.name} ({deletingCategoryTarget.count} dishes)
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDeletingCategoryTarget(null)}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                >
-                  <FiX size={18} />
-                </button>
-              </div>
-
-              <div className="p-5 space-y-4">
-                <p className="text-[13px] text-slate-600 leading-relaxed">
-                  {deletingCategoryTarget.count > 0
-                    ? `This category contains ${deletingCategoryTarget.count} dish${deletingCategoryTarget.count === 1 ? "" : "es"}. Choose whether to keep the dishes (moved to GENERAL) or delete them permanently.`
-                    : `Remove the empty category "${deletingCategoryTarget.name}" from your menu?`}
-                </p>
-
-                <div className="space-y-2.5">
-                  <button
-                    type="button"
-                    disabled={savingAdminAction}
-                    onClick={() => handleConfirmDeleteCategory(false)}
-                    className="w-full h-11 px-4 rounded-xl bg-[#fdf2f2] hover:bg-[#fde8e8] text-[#e02424] border border-red-200 font-semibold text-[13px] flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
-                  >
-                    <FiTrash2 size={15} />
-                    <span>
-                      {deletingCategoryTarget.count > 0
-                        ? "Delete Category Only (Keep Dishes in GENERAL)"
-                        : "Delete Category"}
-                    </span>
-                  </button>
-
-                  {deletingCategoryTarget.count > 0 && (
-                    <button
-                      type="button"
-                      disabled={savingAdminAction}
-                      onClick={() => handleConfirmDeleteCategory(true)}
-                      className="w-full h-11 px-4 rounded-xl bg-[#e02424] hover:bg-[#c81e1e] text-white font-semibold text-[13px] flex items-center justify-center gap-2 transition cursor-pointer shadow-xs disabled:opacity-50"
-                    >
-                      <FiTrash2 size={15} />
-                      <span>
-                        {savingAdminAction
-                          ? "Deleting..."
-                          : `Delete Category & All ${deletingCategoryTarget.count} Dishes`}
-                      </span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setDeletingCategoryTarget(null)}
-                  className="w-full h-10 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[13px] transition cursor-pointer"
-                >
-                  Cancel
+                  Close
                 </button>
               </div>
             </motion.div>
