@@ -28,7 +28,7 @@ interface SidebarProps {
   onToggleCollapse?: () => void;
 }
 
-export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = false, onToggleCollapse }: SidebarProps) {
+export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = true, onToggleCollapse }: SidebarProps) {
   const router = useRouter()
   const pathname = usePathname()
   const { user, organizationName, isAdmin, isManager, isSuperAdmin, logout } = useAuth()

@@ -22,8 +22,8 @@ export default function DashboardLayoutWrapper({
     pathname?.endsWith("/customer-tv");
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
-  // Only collapses when the user manually clicks the sidebar toggle
-  const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
+  // Default collapsed (compact); only opens/closes when the user manually clicks the toggle
+  const [sidebarCollapsed, setSidebarCollapsed] = React.useState(true);
 
   useEffect(() => {
     if (!loading) {
