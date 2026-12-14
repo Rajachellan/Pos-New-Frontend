@@ -1921,26 +1921,26 @@ function MenusContent() {
       <div
         className={`${
           showMobileCart ? "fixed inset-y-0 right-0 flex w-[92vw] max-w-[360px] shadow-2xl z-50" : "hidden md:flex"
-        } md:relative md:w-[336px] min-[1440px]:w-[360px] flex-col bg-white border-l border-slate-200 h-full max-h-full shrink-0 min-h-0 min-w-0 overflow-hidden md:z-20`}
+        } md:relative md:w-[336px] min-[1440px]:w-[360px] flex-col bg-white border-l border-slate-200 h-full max-h-full shrink-0 min-h-0 min-w-0 overflow-y-auto md:overflow-hidden md:z-20`}
       >
         
-        {/* Table Header (Overflow-safe, clean spacing, shows Bill-Locked badge) */}
-        <div className="px-4 py-3 bg-white border-b border-slate-200 space-y-2 shrink-0 min-w-0 z-20">
+        {/* Compact Table Header (Maximizes vertical space for Order Items on smaller Windows POS monitors) */}
+        <div className="px-3 py-2 bg-white border-b border-slate-200 space-y-1.5 shrink-0 min-w-0 z-20">
           <div className="flex items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 bg-[#e02424] rounded-xl flex items-center justify-center text-white shadow-xs shrink-0">
-                <span className="text-xs font-extrabold">{tableDisplayNum}</span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 bg-[#e02424] rounded-lg flex items-center justify-center text-white shadow-xs shrink-0">
+                <span className="text-[11px] font-extrabold leading-none">{tableDisplayNum}</span>
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <h2 className="text-sm font-bold text-slate-900 tracking-tight leading-snug">Order Details</h2>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <h2 className="text-[13px] font-bold text-slate-900 tracking-tight leading-tight">Order Details</h2>
                   {cart.items.length > 0 && (
-                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[#fdf2f2] text-[#e02424] border border-[#fde8e8] shrink-0 whitespace-nowrap">
+                    <span className="px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-[#fdf2f2] text-[#e02424] border border-[#fde8e8] shrink-0 whitespace-nowrap leading-none">
                       {totalCartItemsQty} items
                     </span>
                   )}
                 </div>
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-600 block">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 block leading-tight mt-0.5 truncate">
                   {areaDisplayName}
                 </span>
               </div>
@@ -1955,19 +1955,22 @@ function MenusContent() {
                   navigateToTables()
                 }
               }}
-              className="min-h-10 min-w-10 flex items-center justify-center hover:bg-slate-100 rounded-xl transition-colors text-slate-600 hover:text-slate-900 group cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
+              className="w-8 h-8 flex items-center justify-center hover:bg-slate-100 rounded-lg transition-colors text-slate-600 hover:text-slate-900 group cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
               title={showMobileCart ? "Close Order Panel" : "Back to Floors & Tables"}
             >
-              <FiX size={18} className="group-hover:rotate-90 transition-transform" />
+              <FiX size={16} className="group-hover:rotate-90 transition-transform" />
             </button>
           </div>
 
-          {/* Action Strip & Bill-Printed Lock Notice */}
+          {/* Compact Single-Line Action Strip & Bill-Printed Lock Notice */}
           {isBillLocked && cart.items.length > 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
+            <div
+              className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-semibold"
+              title="Bill Printed — Item Removal Locked"
+            >
               <div className="flex items-center gap-1.5 min-w-0">
-                <FiLock size={13} className="text-amber-700 shrink-0" />
-                <span className="leading-snug">Bill Printed — Item Removal Locked</span>
+                <FiLock size={12} className="text-amber-700 shrink-0" />
+                <span className="truncate">Bill Printed • Locked</span>
               </div>
               {cart.status !== "COMPLETED" && (
                 <button
@@ -1976,16 +1979,16 @@ function MenusContent() {
                     setCancelBillReason("")
                     setShowCancelBillConfirm(true)
                   }}
-                  className="min-h-8 px-2.5 py-1 text-xs font-bold uppercase rounded-lg bg-[#e02424] text-white hover:bg-[#c81e1e] transition cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
+                  className="h-6 px-2 text-[11px] font-bold uppercase rounded-md bg-[#e02424] text-white hover:bg-[#c81e1e] transition cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                   title="Cancel printed bill (reason required)"
                 >
-                  <FiTrash2 size={12} className="shrink-0" />
+                  <FiTrash2 size={11} className="shrink-0" />
                   <span>Cancel Bill</span>
                 </button>
               )}
             </div>
           ) : (cart.items.length > 0 || table?.availabilityStatus === "OCCUPIED") && (
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap">
               {cart.items.length > 0 && (
                 <button
                   type="button"
@@ -1993,10 +1996,10 @@ function MenusContent() {
                     setCancelBillReason("")
                     setShowCancelBillConfirm(true)
                   }}
-                  className="min-h-9 px-3 py-1.5 text-xs font-bold uppercase rounded-xl bg-[#fdf2f2] text-[#e02424] border border-[#fde8e8] hover:bg-[#fde8e8] transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
+                  className="h-7 px-2.5 text-[11px] font-bold uppercase rounded-lg bg-[#fdf2f2] text-[#e02424] border border-[#fde8e8] hover:bg-[#fde8e8] transition cursor-pointer flex items-center gap-1 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                   title="Cancel this order / bill completely"
                 >
-                  <FiTrash2 size={13} className="shrink-0" />
+                  <FiTrash2 size={11} className="shrink-0" />
                   <span>Cancel Bill</span>
                 </button>
               )}
@@ -2004,7 +2007,7 @@ function MenusContent() {
                 <button
                   type="button"
                   onClick={handleReleaseTable}
-                  className="min-h-9 px-3 py-1.5 text-xs font-bold uppercase rounded-xl bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
+                  className="h-7 px-2.5 text-[11px] font-bold uppercase rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                   title="Mark this table as available and clear cart"
                 >
                   Release
@@ -2014,12 +2017,12 @@ function MenusContent() {
           )}
         </div>
 
-        {/* Order Items List - Clean, Spacious Independently Scrollable List */}
-        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-3 space-y-2 min-w-0 bg-slate-50/40">
+        {/* Order Items List — Spacious vertical area with visible sleek scrollbar for Windows POS screens */}
+        <div className="flex-1 min-h-[190px] overflow-y-auto px-2.5 py-2 space-y-1.5 min-w-0 bg-slate-50/40">
           {cart.items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full p-6 text-center space-y-3">
-              <div className="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center text-slate-500 border border-slate-200/80">
-                <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <div className="flex flex-col items-center justify-center h-full p-5 text-center space-y-2.5">
+              <div className="w-14 h-14 bg-slate-100 rounded-2xl flex items-center justify-center text-slate-500 border border-slate-200/80">
+                <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/>
                   <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>
                 </svg>
@@ -2033,7 +2036,7 @@ function MenusContent() {
               <button
                 type="button"
                 onClick={() => navigateToTables()}
-                className="min-h-10 px-4 py-2 bg-[#e02424] hover:bg-[#c81e1e] text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-2 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] focus-visible:ring-offset-1"
+                className="min-h-9 px-4 py-2 bg-[#e02424] hover:bg-[#c81e1e] text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-2 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] focus-visible:ring-offset-1"
               >
                 <FiArrowLeft size={14} /> Return to Floors & Tables
               </button>
@@ -2047,37 +2050,37 @@ function MenusContent() {
               return (
                 <div
                   key={itemId}
-                  className={`px-3 py-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 min-w-0 ${
+                  className={`px-2.5 py-1.5 rounded-lg border transition-all flex items-center justify-between gap-2 min-w-0 ${
                     isOrdered
                       ? "bg-slate-50 border-slate-200"
-                      : "bg-white border-slate-200/90 hover:border-red-200 shadow-2xs"
+                      : "bg-white border-slate-200/90 hover:border-red-200"
                   }`}
                 >
-                  {/* Left: Dish name + unit price */}
+                  {/* Left: Dish name + compact unit price & status */}
                   <div className="min-w-0 flex-1">
-                    <h4 className="font-bold text-slate-900 text-[14px] leading-snug whitespace-normal break-words" title={item.name}>
+                    <h4 className="font-bold text-slate-900 text-[13px] leading-tight whitespace-normal break-words" title={item.name}>
                       {item.name}
                     </h4>
                     <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                      <span className="text-[12px] font-medium text-slate-500 tabular-nums">
+                      <span className="text-[11px] font-medium text-slate-500 tabular-nums leading-none">
                         ₹{Number(item.price).toFixed(2)}
                       </span>
                       {item.isManual && (
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 uppercase leading-none">
+                        <span className="inline-flex items-center px-1 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 uppercase leading-none">
                           Manual
                         </span>
                       )}
                       {isOrdered && (
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase leading-none">
+                        <span className="inline-flex items-center px-1 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase leading-none">
                           {item.kitchenStatus}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Right: Stepper + Line Total + Delete/Lock (all on one clean horizontal line) */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="flex items-center bg-slate-100 rounded-xl p-0.5 border border-slate-200/80 shrink-0">
+                  {/* Right: Compact Stepper + Line Total + Delete/Lock */}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center bg-slate-100 rounded-lg p-0.5 border border-slate-200/80 shrink-0">
                       {!isBillLocked && (
                         <button
                           type="button"
@@ -2088,44 +2091,44 @@ function MenusContent() {
                               handleUpdateQuantity(itemId, 'decrease', item)
                             }
                           }}
-                          className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white text-slate-600 hover:text-[#e02424] transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
+                          className="w-6 h-6 flex items-center justify-center rounded-md hover:bg-white text-slate-600 hover:text-[#e02424] transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                           title="Decrease or cancel dish"
                         >
-                          <FiMinus size={12} />
+                          <FiMinus size={11} />
                         </button>
                       )}
-                      <span className="min-w-5 px-1 text-center font-bold text-slate-900 text-[13px] tabular-nums">
+                      <span className="min-w-5 px-1 text-center font-bold text-slate-900 text-[12px] tabular-nums">
                         {item.quantity}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleUpdateQuantity(itemId, 'increase', item)}
-                        className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white text-slate-600 hover:text-[#e02424] transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
+                        className="w-6 h-6 flex items-center justify-center rounded-md hover:bg-white text-slate-600 hover:text-[#e02424] transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                         title="Increase"
                       >
-                        <FiPlus size={12} />
+                        <FiPlus size={11} />
                       </button>
                     </div>
 
-                    <span className="min-w-[60px] text-right font-bold text-slate-900 text-[14px] tabular-nums whitespace-nowrap shrink-0">
+                    <span className="min-w-[54px] text-right font-bold text-slate-900 text-[13px] tabular-nums whitespace-nowrap shrink-0">
                       ₹{itemTotal}
                     </span>
 
                     {isBillLocked ? (
                       <span
-                        className="w-7 h-7 flex items-center justify-center text-amber-600 shrink-0"
+                        className="w-6 h-6 flex items-center justify-center text-amber-600 shrink-0"
                         title="Locked after bill print"
                       >
-                        <FiLock size={14} />
+                        <FiLock size={13} />
                       </span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setCancelItemTarget(item)}
-                        className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-[#e02424] hover:bg-[#fdf2f2] transition-colors active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
+                        className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 hover:text-[#e02424] hover:bg-[#fdf2f2] transition-colors active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                         title="Cancel or remove dish"
                       >
-                        <FiTrash2 size={14} />
+                        <FiTrash2 size={13} />
                       </button>
                     )}
                   </div>
@@ -2135,21 +2138,21 @@ function MenusContent() {
           )}
         </div>
 
-        {/* Billing Section (Fixed at Bottom of Order Details Panel) */}
-        <div className="border-t border-slate-200 bg-white p-4 shrink-0 shadow-md space-y-3 z-10 min-w-0">
+        {/* Compact Billing Section (Fixed at Bottom, leaves maximum height for Order Items) */}
+        <div className="border-t border-slate-200 bg-white px-3 py-2.5 shrink-0 shadow-sm space-y-2 z-10 min-w-0">
           {/* Subtotal & Taxes breakdown */}
-          <div className="space-y-2 text-xs">
-            <div className="flex items-center justify-between">
+          <div className="space-y-1 text-[11px]">
+            <div className="flex items-center justify-between leading-tight">
               <span className="font-semibold uppercase tracking-wide text-slate-600">Subtotal</span>
-              <span className="font-bold text-slate-900 text-sm tabular-nums">
+              <span className="font-bold text-slate-900 text-[12px] tabular-nums">
                 ₹{(cart.subtotal || 0).toFixed(2)}
               </span>
             </div>
 
             {/* GST 5% Toggle Switch inline (disabled once bill is printed) */}
-            <div className="flex items-center justify-between py-0.5">
+            <div className="flex items-center justify-between leading-tight">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-700 uppercase tracking-wide">Apply GST (5%)</span>
+                <span className="font-semibold text-slate-700 uppercase tracking-wide">Apply GST (5%)</span>
                 <label className={`relative inline-flex items-center ${isBillLocked ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}>
                   <input
                     type="checkbox"
@@ -2158,34 +2161,34 @@ function MenusContent() {
                     onChange={handleToggleGst}
                     className="sr-only peer"
                   />
-                  <div className="w-9 h-5 bg-slate-200 rounded-full peer peer-checked:bg-[#e02424] peer-focus-visible:ring-2 peer-focus-visible:ring-[#e02424] transition-all after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4 shadow-inner" />
+                  <div className="w-8 h-4 bg-slate-200 rounded-full peer peer-checked:bg-[#e02424] peer-focus-visible:ring-2 peer-focus-visible:ring-[#e02424] transition-all after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:after:translate-x-4 shadow-inner" />
                 </label>
               </div>
-              <span className="font-bold text-slate-800 text-xs tabular-nums">
+              <span className="font-bold text-slate-800 text-[12px] tabular-nums">
                 {cart.gstEnabled ? `₹${(cart.gstAmount || 0).toFixed(2)}` : "₹0.00"}
               </span>
             </div>
 
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Service Charge</span>
-              <span className="font-bold text-slate-800 text-xs tabular-nums">₹{(cart.serviceCharge || 0).toFixed(2)}</span>
+            <div className="flex items-center justify-between leading-tight">
+              <span className="font-semibold uppercase tracking-wide text-slate-600">Service Charge</span>
+              <span className="font-bold text-slate-800 text-[12px] tabular-nums">₹{(cart.serviceCharge || 0).toFixed(2)}</span>
             </div>
           </div>
 
           {/* Total Amount Payable */}
-          <div className="pt-3 border-t border-dashed border-slate-200 flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+          <div className="pt-1.5 border-t border-dashed border-slate-200 flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
               Total Payable
             </span>
-            <span className="text-2xl font-black text-[#e02424] tracking-tight tabular-nums">
+            <span className="text-[20px] font-extrabold text-[#e02424] tracking-tight tabular-nums leading-none">
               ₹{(cart.totalAmount || 0).toFixed(2)}
             </span>
           </div>
 
-          {/* Live Kitchen Status Banner (if order is active in kitchen) */}
+          {/* Slim Live Kitchen Status Strip (if order is active in kitchen) */}
           {cart.status && cart.status !== "PENDING" && cart.status !== "COMPLETED" && cart.items.length > 0 && (
-            <div className="rounded-xl px-3 py-2 bg-slate-900 text-white flex items-center justify-between gap-2 shadow-xs">
-              <div className="flex items-center gap-2 min-w-0">
+            <div className="rounded-lg px-2.5 py-1 bg-slate-900 text-white flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <div
                   className={`w-2 h-2 rounded-full shrink-0 ${
                     cart.status === "READY"
@@ -2195,7 +2198,7 @@ function MenusContent() {
                       : "bg-red-400 animate-ping"
                   }`}
                 />
-                <p className="text-xs font-semibold text-slate-100 truncate">
+                <p className="text-[11px] font-semibold text-slate-100 truncate">
                   {cart.status === "READY"
                     ? "Ready to Serve!"
                     : cart.status === "PREPARING"
@@ -2206,24 +2209,24 @@ function MenusContent() {
 
               <Link
                 href="/user-dashboard/kitchen"
-                className="min-h-8 rounded-lg bg-white/15 hover:bg-white/25 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-white transition flex items-center gap-1 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="h-6 rounded-md bg-white/15 hover:bg-white/25 px-2 text-[11px] font-bold uppercase tracking-wide text-white transition flex items-center gap-1 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <span>KDS</span>
-                <FiArrowRight size={12} />
+                <FiArrowRight size={11} />
               </Link>
             </div>
           )}
 
           {/* Actions: KOT / BILL / PAY */}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {hasPendingItems ? (
               <button
                 type="button"
                 onClick={handleSendKot}
                 disabled={cart.items.length === 0 || sendingKot || cart.status === "COMPLETED"}
-                className="w-full min-h-11 bg-[#e02424] hover:bg-[#c81e1e] text-white px-4 py-2.5 rounded-xl font-bold uppercase tracking-wider text-xs transition-all shadow-sm active:scale-95 flex items-center justify-center cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] focus-visible:ring-offset-1"
+                className="w-full h-9 bg-[#e02424] hover:bg-[#c81e1e] text-white px-3 rounded-lg font-bold uppercase tracking-wider text-[11px] transition-all shadow-xs active:scale-95 flex items-center justify-center cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] focus-visible:ring-offset-1"
               >
-                <RiFireLine className="mr-1.5 text-base animate-pulse" />
+                <RiFireLine className="mr-1.5 text-sm animate-pulse" />
                 {sendingKot
                   ? "Sending to Kitchen..."
                   : cart.status === "ORDERED" || cart.status === "PREPARING" || cart.status === "READY"
@@ -2232,15 +2235,15 @@ function MenusContent() {
               </button>
             ) : null}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={handleDirectBillAndPrint}
                 disabled={cart.items.length === 0 || cart.status === "COMPLETED" || isBilling}
-                className="min-h-11 bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-200 px-3 py-2.5 rounded-xl font-bold uppercase tracking-wider text-xs transition-all flex items-center justify-center cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
+                className="h-9 bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-200 px-2.5 rounded-lg font-bold uppercase tracking-wider text-[11px] transition-all flex items-center justify-center cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
                 title="Print Bill Directly (TVS RP3160)"
               >
-                <FiPrinter className={`mr-1.5 text-sm ${isBilling ? "animate-spin text-[#e02424]" : ""}`} />
+                <FiPrinter className={`mr-1.5 text-xs ${isBilling ? "animate-spin text-[#e02424]" : ""}`} />
                 {isBilling ? "Printing..." : cart.billPrinted ? "Reprint Bill" : "Bill"}
               </button>
 
@@ -2248,9 +2251,9 @@ function MenusContent() {
                 type="button"
                 onClick={() => setShowPaymentModal(true)}
                 disabled={cart.items.length === 0 || cart.status === "COMPLETED"}
-                className="w-full min-h-11 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2.5 rounded-xl font-bold uppercase tracking-wider text-xs transition-all shadow-sm active:scale-95 disabled:opacity-40 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
+                className="w-full h-9 bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 rounded-lg font-bold uppercase tracking-wider text-[11px] transition-all shadow-xs active:scale-95 disabled:opacity-40 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
               >
-                <FiCheckCircle className="mr-1.5 text-sm" />
+                <FiCheckCircle className="mr-1.5 text-xs" />
                 Pay
               </button>
             </div>
