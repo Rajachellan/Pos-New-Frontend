@@ -20,6 +20,7 @@ import { FaHistory } from "react-icons/fa"
 import { SiJirasoftware } from "react-icons/si"
 import { FiX, FiChevronLeft, FiChevronRight } from "react-icons/fi"
 import { useAuth } from '@/src/app/context/AuthContext'
+import { prefetchRouteData } from '@/src/app/services/posCache'
 
 interface SidebarProps {
   mobileOpen?: boolean;
@@ -208,6 +209,8 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = true, o
               key={item.href}
               href={item.href}
               title={item.label}
+              onMouseEnter={() => prefetchRouteData(item.href)}
+              onFocus={() => prefetchRouteData(item.href)}
               onClick={() => {
                 if (isMobile) setMobileOpen?.(false);
               }}

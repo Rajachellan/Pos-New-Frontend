@@ -26,6 +26,7 @@ import { RiFireFill, RiFireLine, RiRestaurantLine } from "react-icons/ri";
 import { MdMeetingRoom, MdRoomService } from "react-icons/md";
 import { FaUtensils, FaBell, FaCheckDouble, FaBullhorn } from "react-icons/fa6";
 import api from "../../../services/api";
+import { getCached, setCached } from "../../../services/posCache";
 import {
   getSocket,
   joinBranchRoom,
@@ -213,7 +214,9 @@ export default function KitchenTvDisplayPage() {
       });
 
       // Filter out any SERVED or COMPLETED
-      setOrders(normalized.filter((o) => o.kitchenStatus !== "SERVED" && o.status !== "COMPLETED"));
+      const filtered = normalized.filter((o) => o.kitchenStatus !== "SERVED" && o.status !== "COMPLETED");
+      setOrders(filtered);
+      setCached(`kitchen:${targetBranch || "ALL"}`, filtered);
     } catch (error) {
       const axiosError = error as AxiosError<{ message?: string }>;
       console.error("Error loading kitchen orders:", axiosError.message);
@@ -222,15 +225,39 @@ export default function KitchenTvDisplayPage() {
     }
   }, [selectedBranchId]);
 
-  // Initial Load
+  // Initial Load: Instant cache hydration + parallel fetch (no sequential waterfall)
   useEffect(() => {
     let isMounted = true;
-    (async () => {
-      const bId = await fetchBranchContext();
-      if (isMounted) {
-        fetchKitchenOrders(bId);
+    const savedBranch =
+      typeof window !== "undefined" ? localStorage.getItem("pos_selected_branch") || "ALL" : "ALL";
+    const initialBranch = savedBranch === "b1" ? "ALL" : savedBranch;
+
+    const cachedBranches = getCached<BranchInfo[]>("branches:role");
+    if (cachedBranches && cachedBranches.length > 0) {
+      setBranches(cachedBranches);
+      if (initialBranch !== "ALL") {
+        const found = cachedBranches.find((b) => b._id === initialBranch);
+        if (found) {
+          setBranch(found);
+          setSelectedBranchId(found._id);
+        }
       }
-    })();
+    }
+
+    const cachedOrders = getCached<KdsOrder[]>(`kitchen:${initialBranch}`);
+    if (cachedOrders && cachedOrders.length > 0) {
+      setOrders(cachedOrders);
+      setLoading(false);
+    }
+
+    // Run both fetches concurrently instead of sequentially waiting for branches first
+    Promise.allSettled([fetchBranchContext(), fetchKitchenOrders(initialBranch)]).then(([branchResult]) => {
+      if (!isMounted) return;
+      if (branchResult.status === "fulfilled" && branchResult.value && branchResult.value !== initialBranch) {
+        fetchKitchenOrders(branchResult.value);
+      }
+    });
+
     return () => {
       isMounted = false;
     };
@@ -328,10 +355,14 @@ export default function KitchenTvDisplayPage() {
     socket.on("kot_received", handleKotReceived);
     socket.on("order_updated", handleOrderUpdated);
 
-    // 4-second polling fallback so unattended TV displays never miss an order
+    // Smart fallback poll: 25s when Socket.IO is live, 5s only if disconnected
+    let tickCount = 0;
     const pollTimer = setInterval(() => {
-      fetchKitchenOrders(selectedBranchId);
-    }, 4000);
+      tickCount += 1;
+      if (!socket.connected || tickCount % 5 === 0) {
+        fetchKitchenOrders(selectedBranchId);
+      }
+    }, 5000);
 
     return () => {
       socket.off("connect", handleConnect);
@@ -872,12 +903,11 @@ function KdsOrderCard({
 
   return (
     <motion.div
-      layout
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
       transition={{ duration: 0.16 }}
-      className={`rounded-xl bg-white border border-t-[4px] ${cardTopBorder} ${
+      className={`cv-card rounded-xl bg-white border border-t-[4px] ${cardTopBorder} ${
         isDelayed ? "border-red-200" : "border-slate-200"
       } p-4 flex flex-col shadow-xs`}
     >

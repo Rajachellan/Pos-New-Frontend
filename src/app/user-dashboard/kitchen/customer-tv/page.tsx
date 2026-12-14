@@ -21,6 +21,7 @@ import { FaUtensils, FaBell, FaBullhorn } from "react-icons/fa6";
 import { RiFireFill, RiFireLine, RiRestaurantLine } from "react-icons/ri";
 import { MdMeetingRoom } from "react-icons/md";
 import api from "../../../services/api";
+import { getCached, setCached } from "../../../services/posCache";
 import { getSocket, joinBranchRoom, leaveBranchRoom } from "../../../services/socket";
 import { playNewOrderChime, initAudioContext } from "../../../services/sound";
 
@@ -86,38 +87,9 @@ export default function CustomerTvDisplayPage() {
   const [isSoundMuted, setIsSoundMuted] = useState(false);
   const [isVoiceAnnounceEnabled, setIsVoiceAnnounceEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [currentTime, setCurrentTime] = useState<number>(Date.now());
   const [activeAnnouncement, setActiveAnnouncement] = useState<string | null>(null);
   const [newlyReadyIds, setNewlyReadyIds] = useState<Record<string, boolean>>({});
   const announcedOrderIdsRef = useRef<Set<string>>(new Set());
-
-  // 1. Clock timer
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(Date.now());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const timeFormatted = useMemo(() => {
-    const d = new Date(currentTime);
-    return d.toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: true,
-    });
-  }, [currentTime]);
-
-  const dateFormatted = useMemo(() => {
-    const d = new Date(currentTime);
-    return d.toLocaleDateString([], {
-      weekday: "long",
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  }, [currentTime]);
 
   // Voice announcement helper using SpeechSynthesis API
   const announceOrder = useCallback((tokenText: string, locationText: string) => {
@@ -233,6 +205,7 @@ export default function CustomerTvDisplayPage() {
       });
 
       setOrders(active);
+      setCached(`kitchen:${targetBranch || "ALL"}`, active);
     } catch (error) {
       const axiosError = error as AxiosError<{ message?: string }>;
       console.error("Error loading customer orders:", axiosError.message);
@@ -241,15 +214,38 @@ export default function CustomerTvDisplayPage() {
     }
   }, [selectedBranchId, announceOrder]);
 
-  // Initial mount
+  // Initial mount: Instant cache hydration + parallel fetch (zero sequential waterfall)
   useEffect(() => {
     let isMounted = true;
-    (async () => {
-      const bId = await fetchBranchContext();
-      if (isMounted) {
-        fetchKitchenOrders(bId);
+    const savedBranch =
+      typeof window !== "undefined" ? localStorage.getItem("pos_tv_branch") || "ALL" : "ALL";
+    const initialBranch = savedBranch === "b1" ? "ALL" : savedBranch;
+
+    const cachedBranches = getCached<BranchInfo[]>("branches:role");
+    if (cachedBranches && cachedBranches.length > 0) {
+      setBranches(cachedBranches);
+      if (initialBranch !== "ALL") {
+        const found = cachedBranches.find((b) => b._id === initialBranch);
+        if (found) {
+          setBranch(found);
+          setSelectedBranchId(found._id);
+        }
       }
-    })();
+    }
+
+    const cachedOrders = getCached<CustomerOrder[]>(`kitchen:${initialBranch}`);
+    if (cachedOrders && cachedOrders.length > 0) {
+      setOrders(cachedOrders);
+      setLoading(false);
+    }
+
+    Promise.allSettled([fetchBranchContext(), fetchKitchenOrders(initialBranch)]).then(([branchResult]) => {
+      if (!isMounted) return;
+      if (branchResult.status === "fulfilled" && branchResult.value && branchResult.value !== initialBranch) {
+        fetchKitchenOrders(branchResult.value);
+      }
+    });
+
     return () => {
       isMounted = false;
     };
@@ -297,10 +293,14 @@ export default function CustomerTvDisplayPage() {
     socket.on("kot_received", handleKotReceived);
     socket.on("order_updated", handleOrderUpdated);
 
-    // 4-second fallback poll
+    // Smart fallback poll: 25s when Socket.IO is live, 5s only if disconnected
+    let tickCount = 0;
     const pollTimer = setInterval(() => {
-      fetchKitchenOrders(selectedBranchId);
-    }, 4000);
+      tickCount += 1;
+      if (!socket.connected || tickCount % 5 === 0) {
+        fetchKitchenOrders(selectedBranchId);
+      }
+    }, 5000);
 
     return () => {
       socket.off("connect", handleConnect);
@@ -467,15 +467,8 @@ export default function CustomerTvDisplayPage() {
             </div>
           </div>
 
-          {/* Center: Large Distance-Readable Live Clock & Date */}
-          <div className="hidden md:flex flex-col items-center shrink-0">
-            <div className="text-[30px] xl:text-[36px] font-bold tabular-nums text-white leading-none drop-shadow-xs">
-              {timeFormatted}
-            </div>
-            <div className="text-[12px] font-semibold text-white/85 mt-1">
-              {dateFormatted}
-            </div>
-          </div>
+          {/* Center: Large Distance-Readable Live Clock & Date (Isolated so 1s ticks never re-render the TV board) */}
+          <CustomerTvClock />
 
           {/* Right: Small Quiet Header Controls */}
           <div className="flex items-center gap-1.5 shrink-0">
@@ -612,13 +605,12 @@ export default function CustomerTvDisplayPage() {
 
                     return (
                       <motion.div
-                        layout
                         initial={{ opacity: 0, scale: 0.94 }}
                         animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.94 }}
                         transition={{ duration: 0.2 }}
                         key={order._id}
-                        className="rounded-xl border border-blue-200/80 bg-white px-2 py-3 xl:px-2.5 xl:py-3.5 min-h-[86px] xl:min-h-[96px] flex flex-col items-center justify-center text-center shadow-xs"
+                        className="cv-card rounded-xl border border-blue-200/80 bg-white px-2 py-3 xl:px-2.5 xl:py-3.5 min-h-[86px] xl:min-h-[96px] flex flex-col items-center justify-center text-center shadow-xs"
                       >
                         <div className="text-[22px] xl:text-[28px] min-[1800px]:text-[32px] font-bold tabular-nums text-slate-900 leading-none">
                           {token}
@@ -692,13 +684,12 @@ export default function CustomerTvDisplayPage() {
 
                       return (
                         <motion.div
-                          layout
                           initial={{ opacity: 0, scale: 0.92, y: 8 }}
                           animate={{ opacity: 1, scale: 1, y: 0 }}
                           exit={{ opacity: 0, scale: 0.92 }}
                           transition={{ duration: 0.24 }}
                           key={order._id}
-                          className={`rounded-2xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 text-white px-4 py-5 xl:px-5 xl:py-7 flex flex-col items-center justify-center text-center border border-emerald-400/40 ${
+                          className={`cv-card rounded-2xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 text-white px-4 py-5 xl:px-5 xl:py-7 flex flex-col items-center justify-center text-center border border-emerald-400/40 ${
                             isNewlyReady ? "animate-tv-ready-glow" : "shadow-md"
                           }`}
                         >
@@ -748,6 +739,43 @@ export default function CustomerTvDisplayPage() {
     </div>
   );
 }
+
+// ====================================================================
+// ISOLATED LIVE CLOCK (Prevents 1-second re-renders of the entire TV)
+// ====================================================================
+const CustomerTvClock = React.memo(function CustomerTvClock() {
+  const [now, setNow] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const d = new Date(now);
+  const timeFormatted = d.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+  const dateFormatted = d.toLocaleDateString([], {
+    weekday: "long",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
+  return (
+    <div className="hidden md:flex flex-col items-center shrink-0">
+      <div className="text-[30px] xl:text-[36px] font-bold tabular-nums text-white leading-none drop-shadow-xs">
+        {timeFormatted}
+      </div>
+      <div className="text-[12px] font-semibold text-white/85 mt-1">
+        {dateFormatted}
+      </div>
+    </div>
+  );
+});
 
 // ====================================================================
 // ISOLATED LOCAL FOOD PHOTO SLIDESHOW (public/tv-images/)

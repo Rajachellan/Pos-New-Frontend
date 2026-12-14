@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useMemo, useCallback, Suspense, useRef, useDeferredValue } from 'react'
 import api from '../../services/api'
-import { getCached, setCached, getSelectedBranchKey, invalidatePosCache } from '../../services/posCache'
+import { getCached, setCached, isCacheFresh, getSelectedBranchKey, invalidatePosCache } from '../../services/posCache'
 import { AxiosError } from "axios"
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -159,7 +159,7 @@ const PosDishCard = React.memo(function PosDishCard({
           onAddItem(item)
         }
       }}
-      className={`h-full rounded-xl p-3 transition-all flex flex-col justify-between gap-2.5 group relative select-none min-w-0 overflow-hidden font-sans focus-within:ring-2 focus-within:ring-[#e02424]/40 ${
+      className={`cv-card h-full rounded-xl p-3 transition-all flex flex-col justify-between gap-2.5 group relative select-none min-w-0 overflow-hidden font-sans focus-within:ring-2 focus-within:ring-[#e02424]/40 ${
         qty > 0
           ? "bg-[#fdf2f2] border-2 border-[#e02424] shadow-sm cursor-default"
           : isVegDish
@@ -414,11 +414,6 @@ function MenusContent() {
       }))
       globalCachedMenus = processed
       setCached("menus", processed)
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem(MENUS_CACHE_KEY, JSON.stringify(processed))
-        } catch {}
-      }
       setMenuItems(processed)
     } catch (err) {
       console.error("Failed to load menus", err)
@@ -504,7 +499,8 @@ function MenusContent() {
       if (cachedMenus.length === 0) {
         setLoading(true)
       }
-      const menuPromise = fetchMenus()
+      const needsMenuFetch = cachedMenus.length === 0 || !isCacheFresh("menus", 2 * 60 * 1000)
+      const menuPromise = needsMenuFetch ? fetchMenus() : Promise.resolve()
       const tablePromise = fetchTables()
       const cartPromise = tableId ? fetchCart(tableId) : Promise.resolve()
 
@@ -1122,6 +1118,15 @@ function MenusContent() {
     (cart.items.some((i) => i.kitchenStatus === "NEW" || !i.kitchenStatus) ||
       cart.status === "PENDING")
 
+  // Stable callback so all 459 memoized PosDishCard components NEVER re-render unnecessarily
+  const handleCancelItemTarget = useCallback((target: CartItem) => {
+    if (isBillLocked) {
+      alert("Bill has already been printed. Items cannot be removed after printing the bill.")
+      return
+    }
+    setCancelItemTarget(target)
+  }, [isBillLocked])
+
   // Render a dish card with selection state, badge and quick-stepper
   const renderDishCard = (item: MenuItem, isVegDish: boolean) => {
     const inCart = getCartItemInfo(item)
@@ -1139,13 +1144,7 @@ function MenusContent() {
         isBillLocked={isBillLocked}
         onAddItem={handleAddItem}
         onUpdateQuantity={handleUpdateQuantity}
-        onCancelItemTarget={(target) => {
-          if (isBillLocked) {
-            alert("Bill has already been printed. Items cannot be removed after printing the bill.")
-            return
-          }
-          setCancelItemTarget(target)
-        }}
+        onCancelItemTarget={handleCancelItemTarget}
       />
     )
   }

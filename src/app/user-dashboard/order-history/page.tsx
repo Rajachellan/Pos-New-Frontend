@@ -1444,7 +1444,7 @@ function OrderHistoryContent() {
                   const totalItemCount = (order.items || []).reduce((acc, curr) => acc + (curr.quantity || 1), 0);
                   const created = new Date(order.createdAt);
                   return (
-                    <tr key={order._id} className="hover:bg-slate-50/80 transition-colors">
+                    <tr key={order._id} className="cv-row hover:bg-slate-50/80 transition-colors">
                       <td className="py-3 px-4 whitespace-nowrap">
                         <span className="font-mono font-bold text-slate-900 text-xs">
                           {order.orderNumber || `#${order._id.slice(-6).toUpperCase()}`}

@@ -337,3 +337,17 @@ h6 {
   animation: tvReadyGlow 2.2s ease-in-out infinite;
   will-change: box-shadow;
 }
+
+/* ========================================================================= */
+/* RENDER PERFORMANCE UTILITIES (Skip off-screen layout/paint work)          */
+/* ========================================================================= */
+.cv-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 136px;
+}
+
+.cv-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 58px;
+}
+

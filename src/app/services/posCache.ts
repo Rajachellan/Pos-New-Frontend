@@ -16,7 +16,49 @@ interface CacheEnvelope<T> {
 const STORAGE_PREFIX = "pos_cache_v2:";
 const memoryCache = new Map<string, CacheEnvelope<unknown>>();
 const inflightRequests = new Map<string, Promise<unknown>>();
+const pendingPersistQueue = new Map<string, CacheEnvelope<unknown>>();
+let persistScheduled = false;
 let lastPrefetchAt = 0;
+
+function flushPersistQueue(): void {
+  persistScheduled = false;
+  if (typeof window === "undefined" || pendingPersistQueue.size === 0) return;
+
+  const entries = Array.from(pendingPersistQueue.entries());
+  pendingPersistQueue.clear();
+
+  for (const [scoped, env] of entries) {
+    try {
+      localStorage.setItem(scoped, JSON.stringify(env));
+    } catch {
+      try {
+        const toRemove: string[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(STORAGE_PREFIX) && k !== scoped) {
+            toRemove.push(k);
+          }
+        }
+        toRemove
+          .slice(0, Math.ceil(toRemove.length / 2))
+          .forEach((k) => localStorage.removeItem(k));
+        localStorage.setItem(scoped, JSON.stringify(env));
+      } catch {}
+    }
+  }
+}
+
+function schedulePersist(scoped: string, env: CacheEnvelope<unknown>): void {
+  pendingPersistQueue.set(scoped, env);
+  if (persistScheduled || typeof window === "undefined") return;
+  persistScheduled = true;
+  const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void }).requestIdleCallback;
+  if (typeof ric === "function") {
+    ric(flushPersistQueue, { timeout: 1000 });
+  } else {
+    setTimeout(flushPersistQueue, 0);
+  }
+}
 
 function getOrgScope(): string {
   if (typeof window === "undefined") return "ssr";
@@ -97,7 +139,7 @@ export function isCacheFresh(key: string, ttlMs: number): boolean {
 }
 
 /**
- * Write to both L1 memory and L2 localStorage (non-throwing if quota exceeded).
+ * Write to L1 memory synchronously (0ms) and L2 localStorage asynchronously off the main thread.
  */
 export function setCached<T>(key: string, data: T, persist = true): void {
   if (typeof window === "undefined") return;
@@ -106,48 +148,29 @@ export function setCached<T>(key: string, data: T, persist = true): void {
   memoryCache.set(scoped, env);
 
   if (persist) {
-    try {
-      localStorage.setItem(scoped, JSON.stringify(env));
-    } catch {
-      // If localStorage is full, evict old pos_cache_v2 keys and retry once
-      try {
-        const toRemove: string[] = [];
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          if (k && k.startsWith(STORAGE_PREFIX) && k !== scoped) {
-            toRemove.push(k);
-          }
-        }
-        toRemove.slice(0, Math.ceil(toRemove.length / 2)).forEach((k) => localStorage.removeItem(k));
-        localStorage.setItem(scoped, JSON.stringify(env));
-      } catch {}
-    }
+    schedulePersist(scoped, env);
   }
 }
 
 /**
- * Invalidate cache entries matching a prefix (e.g. "menus", "tables", "branches").
+ * Mark cache entries stale (ts = 0) instead of deleting data so pages still render
+ * instantly (0ms, zero spinners) while triggering an immediate background refresh.
  */
 export function invalidatePosCache(prefix?: string): void {
   if (typeof window === "undefined") return;
   const orgPrefix = prefix ? buildScopedKey(prefix) : STORAGE_PREFIX;
 
-  for (const key of Array.from(memoryCache.keys())) {
+  for (const [key, entry] of memoryCache.entries()) {
     if (key.startsWith(orgPrefix)) {
-      memoryCache.delete(key);
+      memoryCache.set(key, { data: entry.data, ts: 0 });
     }
   }
 
-  try {
-    const toRemove: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith(orgPrefix)) {
-        toRemove.push(k);
-      }
+  for (const [key, entry] of pendingPersistQueue.entries()) {
+    if (key.startsWith(orgPrefix)) {
+      pendingPersistQueue.set(key, { data: entry.data, ts: 0 });
     }
-    toRemove.forEach((k) => localStorage.removeItem(k));
-  } catch {}
+  }
 }
 
 /**
@@ -231,11 +254,12 @@ export function prefetchPosCoreData(force = false): void {
 
   // Fire all core fetches concurrently in the background (non-blocking)
   Promise.allSettled([
-    fetchAndCache("menus", "/get/menus", { skipIfFreshMs: 60 * 1000 }),
-    fetchAndCache("categories", "/get/categories", { skipIfFreshMs: 60 * 1000 }),
-    fetchAndCache("branches:role", "/get/branch/role", { skipIfFreshMs: 60 * 1000 }),
-    fetchAndCache(`areas:${branchKey}`, `/get/area/branch${branchQuery}`, { skipIfFreshMs: 30 * 1000 }),
-    fetchAndCache(`tables:${branchKey}`, `/get/tables/branch${branchQuery}`, { skipIfFreshMs: 10 * 1000 }),
+    fetchAndCache("menus", "/get/menus", { skipIfFreshMs: 3 * 60 * 1000 }),
+    fetchAndCache("categories", "/get/categories", { skipIfFreshMs: 3 * 60 * 1000 }),
+    fetchAndCache("branches:role", "/get/branch/role", { skipIfFreshMs: 3 * 60 * 1000 }),
+    fetchAndCache(`areas:${branchKey}`, `/get/area/branch${branchQuery}`, { skipIfFreshMs: 60 * 1000 }),
+    fetchAndCache(`tables:${branchKey}`, `/get/tables/branch${branchQuery}`, { skipIfFreshMs: 15 * 1000 }),
+    fetchAndCache(`kitchen:${branchKey}`, `/kitchen/orders${branchQuery}`, { skipIfFreshMs: 15 * 1000 }),
     fetchAndCache(`orders:history:${branchKey}`, `/orders/history${branchQuery}`, {
       skipIfFreshMs: 45 * 1000,
       extract: (resData) =>
@@ -244,6 +268,38 @@ export function prefetchPosCoreData(force = false): void {
           : null,
     }),
   ]).catch(() => {});
+}
+
+/**
+ * Targeted hover-prefetch for sidebar links so data is already in L1 RAM before click.
+ */
+export function prefetchRouteData(href: string): void {
+  if (typeof window === "undefined" || !localStorage.getItem("Token")) return;
+  const branchKey = getSelectedBranchKey();
+  const branchQuery = branchKey !== "ALL" ? `?branchId=${branchKey}` : "";
+
+  if (href.startsWith("/user-dashboard/menus") || href.startsWith("/user-dashboard/menu-management")) {
+    fetchAndCache("menus", "/get/menus", { skipIfFreshMs: 3 * 60 * 1000 }).catch(() => {});
+    fetchAndCache("categories", "/get/categories", { skipIfFreshMs: 3 * 60 * 1000 }).catch(() => {});
+  } else if (href.startsWith("/user-dashboard/tables") || href === "/user-dashboard") {
+    fetchAndCache(`areas:${branchKey}`, `/get/area/branch${branchQuery}`, { skipIfFreshMs: 30 * 1000 }).catch(() => {});
+    fetchAndCache(`tables:${branchKey}`, `/get/tables/branch${branchQuery}`, { skipIfFreshMs: 10 * 1000 }).catch(() => {});
+  } else if (href.startsWith("/user-dashboard/kitchen")) {
+    fetchAndCache(`kitchen:${branchKey}`, `/kitchen/orders${branchQuery}`, { skipIfFreshMs: 10 * 1000 }).catch(() => {});
+  } else if (href.startsWith("/user-dashboard/takeaway")) {
+    fetchAndCache(`takeaway:${branchKey}`, `/takeaway/orders${branchQuery}`, { skipIfFreshMs: 15 * 1000 }).catch(() => {});
+    fetchAndCache("menus", "/get/menus", { skipIfFreshMs: 3 * 60 * 1000 }).catch(() => {});
+  } else if (href.startsWith("/user-dashboard/order-history")) {
+    fetchAndCache(`orders:history:${branchKey}`, `/orders/history${branchQuery}`, {
+      skipIfFreshMs: 30 * 1000,
+      extract: (resData) =>
+        resData?.success
+          ? { orders: Array.isArray(resData.data) ? resData.data : [], summary: resData.summary }
+          : null,
+    }).catch(() => {});
+  } else if (href.startsWith("/user-dashboard/rooms")) {
+    fetchAndCache(`rooms:${branchKey}`, `/rooms${branchQuery}`, { skipIfFreshMs: 30 * 1000 }).catch(() => {});
+  }
 }
 
 // Auto-invalidate relevant cache namespaces whenever any API mutation succeeds
