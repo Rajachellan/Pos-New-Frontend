@@ -37,7 +37,10 @@ export function getJwtExpirationMs(token) {
     return null;
 }
 
-export function isJwtExpired(token, bufferMs = 0) {
+export function isJwtExpired(token, bufferMs = 5000) {
+    if (!token || typeof token !== 'string') return true;
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
     const expMs = getJwtExpirationMs(token);
     if (expMs === null) return false;
     return Date.now() >= expMs - bufferMs;
@@ -121,9 +124,12 @@ api.interceptors.response.use(
             const message = error.response.data?.message;
             const reqUrl = error.config?.url || '';
             const hasToken = Boolean(localStorage.getItem("Token"));
+            const currentPath = window.location.pathname || '';
+            const isOnPublicPage = currentPath === '/' || currentPath.startsWith('/user/login');
+            const lowerMsg = String(message || '').toLowerCase();
 
-            // Trigger auto-logout on any 401 for an authenticated session (ignore login/register failures)
-            if (status === 401 && hasToken && !isPublicAuthUrl(reqUrl)) {
+            // Trigger auto-logout on any 401 for an authenticated session or protected route
+            if (status === 401 && !isPublicAuthUrl(reqUrl) && (hasToken || !isOnPublicPage)) {
                 broadcastSessionExpired(
                     code === 'TOKEN_EXPIRED'
                         ? 'Your session has expired. Please sign in again.'
@@ -132,7 +138,13 @@ api.interceptors.response.use(
             } else if (
                 status === 403 &&
                 hasToken &&
-                (code === 'ACCOUNT_SUSPENDED' || code === 'ORGANIZATION_SUSPENDED')
+                (
+                    code === 'ACCOUNT_SUSPENDED' ||
+                    code === 'ORGANIZATION_SUSPENDED' ||
+                    lowerMsg.includes('account is not active') ||
+                    lowerMsg.includes('organization is inactive') ||
+                    lowerMsg.includes('suspended')
+                )
             ) {
                 broadcastSessionExpired(message || 'Your account or organization is inactive.');
             }

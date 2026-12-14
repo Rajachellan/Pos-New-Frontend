@@ -18,9 +18,12 @@ export default function AdminDashboardLayout({
   useEffect(() => {
     if (!loading) {
       if (!user) {
-        router.push('/user/login')
+        const hasExpiredMsg =
+          typeof window !== "undefined" &&
+          Boolean(sessionStorage.getItem("pos_session_expired_msg"));
+        router.replace(hasExpiredMsg ? '/user/login?expired=1' : '/user/login')
       } else if (!isAdmin() && !isManager()) {
-        router.push('/user-dashboard')
+        router.replace('/user-dashboard')
       }
     }
   }, [user, loading, router, isAdmin, isManager])

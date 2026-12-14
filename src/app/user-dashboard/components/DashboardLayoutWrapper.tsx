@@ -28,7 +28,10 @@ export default function DashboardLayoutWrapper({
   useEffect(() => {
     if (!loading) {
       if (!user) {
-        router.push("/user/login");
+        const hasExpiredMsg =
+          typeof window !== "undefined" &&
+          Boolean(sessionStorage.getItem("pos_session_expired_msg"));
+        router.replace(hasExpiredMsg ? "/user/login?expired=1" : "/user/login");
       } else {
         // Quietly warm up menus, categories, branches, areas, and tables in background
         prefetchPosCoreData();

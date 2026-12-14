@@ -16,9 +16,12 @@ export default function SuperAdminLayout({
   useEffect(() => {
     if (!loading) {
       if (!user) {
-        router.push("/user/login");
+        const hasExpiredMsg =
+          typeof window !== "undefined" &&
+          Boolean(sessionStorage.getItem("pos_session_expired_msg"));
+        router.replace(hasExpiredMsg ? "/user/login?expired=1" : "/user/login");
       } else if (!isSuperAdmin()) {
-        router.push("/admin-dashboard");
+        router.replace("/admin-dashboard");
       }
     }
   }, [user, loading, router]);

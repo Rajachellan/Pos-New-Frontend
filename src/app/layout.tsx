@@ -13,6 +13,7 @@ export const viewport = {
 };
 
 import { AuthProvider } from "@/src/app/context/AuthContext";
+import DeploymentAutoRefresh from "@/src/app/components/DeploymentAutoRefresh";
 
 export default function RootLayout({
   children,
@@ -23,6 +24,7 @@ export default function RootLayout({
     <html lang="en">
       <body className="antialiased font-sans">
         <AuthProvider>
+          <DeploymentAutoRefresh />
           {children}
         </AuthProvider>
       </body>

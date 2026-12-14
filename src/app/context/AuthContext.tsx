@@ -62,7 +62,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isLoggingOutRef = useRef(false);
 
   const performLogout = useCallback(
-    (expiredReason?: string) => {
+    (expiredReason?: string, skipBroadcast = false) => {
       if (isLoggingOutRef.current) return;
       isLoggingOutRef.current = true;
 
@@ -79,6 +79,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } else {
           sessionStorage.removeItem("pos_session_expired_msg");
         }
+        // Notify other open tabs immediately
+        if (!skipBroadcast) {
+          try {
+            localStorage.setItem(
+              "pos_logout_event",
+              JSON.stringify({ at: Date.now(), reason: expiredReason || "" })
+            );
+          } catch {}
+        }
       }
 
       setUser(null);
@@ -86,11 +95,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoading(false);
 
       const targetUrl = expiredReason ? "/user/login?expired=1" : "/user/login";
-      router.replace(targetUrl);
+
+      if (typeof window !== "undefined") {
+        const isAlreadyOnLogin = window.location.pathname.startsWith("/user/login");
+        if (!isAlreadyOnLogin || (expiredReason && !window.location.search.includes("expired=1"))) {
+          // Hard redirect clears stale memory/chunk state and guarantees immediate redirect
+          window.location.replace(targetUrl);
+        }
+      } else {
+        router.replace(targetUrl);
+      }
 
       setTimeout(() => {
         isLoggingOutRef.current = false;
-      }, 1000);
+      }, 1500);
     },
     [router]
   );
@@ -178,9 +196,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     const handleStorageChange = (e: StorageEvent) => {
-      // If Token was removed in another tab, log out this tab immediately
-      if (e.key === "Token" && !e.newValue && token) {
-        performLogout();
+      // If Token was removed, storage cleared, or another tab broadcast logout, log out immediately
+      if (e.key === "pos_logout_event" && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          performLogout(parsed?.reason || undefined, true);
+        } catch {
+          performLogout(undefined, true);
+        }
+        return;
+      }
+      if ((e.key === "Token" && !e.newValue) || e.key === null) {
+        if (token || user) {
+          performLogout(undefined, true);
+        }
       }
     };
 
@@ -191,12 +220,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       window.removeEventListener("pos_session_expired", handleSessionExpiredEvent);
       window.removeEventListener("storage", handleStorageChange);
     };
-  }, [performLogout, token]);
+  }, [performLogout, token, user]);
 
-  // Proactive JWT expiration watcher: auto-logout the exact moment the session expires
-  // (also re-checks immediately when laptop wakes from sleep or user returns to tab)
+  // Proactive JWT expiration & server session watcher:
+  // - Auto-logouts the exact moment JWT exp passes
+  // - Re-checks every 15s and on tab wake/focus/online
+  // - Periodically validates session with backend so server-side expiry/revocation also logs out when idle
   useEffect(() => {
     if (!token) return;
+
+    let lastServerVerifyAt = Date.now();
 
     const checkExpiryNow = () => {
       const currentToken = localStorage.getItem("Token");
@@ -211,6 +244,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return false;
     };
 
+    const verifySessionWithServer = () => {
+      if (checkExpiryNow()) return;
+      const now = Date.now();
+      if (now - lastServerVerifyAt < 60 * 1000) return;
+      lastServerVerifyAt = now;
+      // api response interceptor automatically triggers logout on 401/403 suspended
+      api.get("/user/get", { skipDedup: true } as any).catch(() => {});
+    };
+
     if (checkExpiryNow()) return;
 
     let expiryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -221,27 +263,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (remainingMs > 0 && remainingMs <= 2147483000) {
         expiryTimer = setTimeout(() => {
           checkExpiryNow();
-        }, remainingMs + 500);
+        }, Math.max(0, remainingMs - 4000));
       }
     }
 
-    // Periodic 60s check handles long-lived tokens and system sleep/hibernate drift
-    const interval = setInterval(checkExpiryNow, 60 * 1000);
+    // Fast 15s local JWT check handles clock drift and system sleep/hibernate
+    const localInterval = setInterval(checkExpiryNow, 15 * 1000);
+    // Periodic 3-minute server verification catches server-side invalidation/suspension while idle
+    const serverInterval = setInterval(verifySessionWithServer, 3 * 60 * 1000);
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === "visible") {
-        checkExpiryNow();
+        verifySessionWithServer();
       }
+    };
+
+    const handleOnline = () => {
+      verifySessionWithServer();
     };
 
     document.addEventListener("visibilitychange", handleVisibilityOrFocus);
     window.addEventListener("focus", handleVisibilityOrFocus);
+    window.addEventListener("online", handleOnline);
 
     return () => {
       if (expiryTimer) clearTimeout(expiryTimer);
-      clearInterval(interval);
+      clearInterval(localInterval);
+      clearInterval(serverInterval);
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
       window.removeEventListener("focus", handleVisibilityOrFocus);
+      window.removeEventListener("online", handleOnline);
     };
   }, [token, pathname, performLogout]);
 
