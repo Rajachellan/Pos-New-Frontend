@@ -13,6 +13,7 @@ import {
   FiPlus,
   FiMinus,
   FiTrash2,
+  FiEdit2,
   FiPrinter,
   FiCheckCircle,
   FiAlertCircle,
@@ -24,6 +25,7 @@ import {
   FiShoppingBag,
 } from "react-icons/fi"
 import { RiFireLine } from "react-icons/ri"
+import { useAuth } from '@/src/app/context/AuthContext'
 import { sortTablesNaturally } from '../../utils/tableSort'
 import { getActiveBranchReceiptInfo, BranchReceiptInfo, generateThermalReceiptHtml } from '../../utils/receiptBranding'
 
@@ -138,9 +140,13 @@ const PosDishCard = React.memo(function PosDishCard({
   inCart,
   itemId,
   isBillLocked,
+  canOrder,
+  canManageMenu,
   onAddItem,
   onUpdateQuantity,
   onCancelItemTarget,
+  onEditMenuItem,
+  onDeleteMenuItem,
 }: {
   item: MenuItem;
   isVegDish: boolean;
@@ -148,23 +154,27 @@ const PosDishCard = React.memo(function PosDishCard({
   inCart: CartItem | null;
   itemId: string;
   isBillLocked: boolean;
+  canOrder: boolean;
+  canManageMenu: boolean;
   onAddItem: (item: MenuItem) => void;
   onUpdateQuantity: (itemId: string, action: 'increase' | 'decrease', inCart?: CartItem) => void;
   onCancelItemTarget: (target: CartItem) => void;
+  onEditMenuItem: (item: MenuItem) => void;
+  onDeleteMenuItem: (item: MenuItem) => void;
 }) {
   return (
     <div
       onClick={() => {
-        if (!inCart) {
+        if (canOrder && !inCart) {
           onAddItem(item)
         }
       }}
       className={`cv-card h-full rounded-xl p-3 transition-all flex flex-col justify-between gap-2.5 group relative select-none min-w-0 overflow-hidden font-sans focus-within:ring-2 focus-within:ring-[#e02424]/40 ${
-        qty > 0
+        canOrder && qty > 0
           ? "bg-[#fdf2f2] border-2 border-[#e02424] shadow-sm cursor-default"
           : isVegDish
-          ? "bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-emerald-500 cursor-pointer"
-          : "bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-red-400 cursor-pointer"
+          ? `bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-emerald-500 ${canOrder ? "cursor-pointer" : "cursor-default"}`
+          : `bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-red-400 ${canOrder ? "cursor-pointer" : "cursor-default"}`
       }`}
     >
       <div className="min-w-0 space-y-1.5">
@@ -183,7 +193,7 @@ const PosDishCard = React.memo(function PosDishCard({
             </p>
           </div>
 
-          {qty > 0 && (
+          {canOrder && qty > 0 && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-bold bg-[#e02424] text-white shrink-0 whitespace-nowrap leading-none">
               <FiCheckCircle size={12} />
               <span>{qty}</span>
@@ -206,7 +216,7 @@ const PosDishCard = React.memo(function PosDishCard({
           ₹{Number(item.price).toFixed(2)}
         </span>
 
-        {qty > 0 ? (
+        {canOrder && (qty > 0 ? (
           <div
             className="flex items-center bg-white rounded-xl p-0.5 border border-red-200 shadow-2xs shrink-0 min-h-[36px]"
             onClick={(e) => e.stopPropagation()}
@@ -256,6 +266,27 @@ const PosDishCard = React.memo(function PosDishCard({
             <FiPlus size={15} />
             <span>Add</span>
           </button>
+        ))}
+
+        {!canOrder && canManageMenu && (
+          <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => onEditMenuItem(item)}
+              className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
+              title={`Edit ${item.name}`}
+            >
+              <FiEdit2 size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onDeleteMenuItem(item)}
+              className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-[#fdf2f2] hover:border-red-200 text-slate-500 hover:text-[#e02424] flex items-center justify-center transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
+              title={`Delete ${item.name}`}
+            >
+              <FiTrash2 size={14} />
+            </button>
+          </div>
         )}
       </div>
     </div>
@@ -274,9 +305,11 @@ function MenusContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const tableId = searchParams.get("tableId")
+  const { isAdmin } = useAuth()
 
   // Hydration-safe initial state (populated instantaneously on client mount from cache with zero SSR mismatch)
   const [menuItems, setMenuItems] = useState<MenuItem[]>([])
+  const [explicitCategories, setExplicitCategories] = useState<string[]>([])
   const [table, setTable] = useState<TableInfo | null>(null)
   const [allTables, setAllTables] = useState<TableInfo[]>([])
   const [cart, setCart] = useState<CartData>({
@@ -306,6 +339,27 @@ function MenusContent() {
   const [showCancelBillConfirm, setShowCancelBillConfirm] = useState(false)
   const [cancelBillReason, setCancelBillReason] = useState("")
   const [isCancellingBill, setIsCancellingBill] = useState(false)
+
+  // Admin Menu & Category Edit / Delete modals (only active in browse mode for Admin)
+  const [editingMenuItem, setEditingMenuItem] = useState<MenuItem | null>(null)
+  const [editDishName, setEditDishName] = useState("")
+  const [editDishPrice, setEditDishPrice] = useState("")
+  const [editDishCategory, setEditDishCategory] = useState("")
+  const [editDishFoodType, setEditDishFoodType] = useState<"VEG" | "NON_VEG">("VEG")
+  const [deletingMenuItem, setDeletingMenuItem] = useState<MenuItem | null>(null)
+
+  const [showAddCategoryModal, setShowAddCategoryModal] = useState(false)
+  const [newCategoryInput, setNewCategoryInput] = useState("")
+  const [editingCategoryTarget, setEditingCategoryTarget] = useState<string | null>(null)
+  const [editCategoryInput, setEditCategoryInput] = useState("")
+  const [deletingCategoryTarget, setDeletingCategoryTarget] = useState<{ name: string; count: number } | null>(null)
+  const [savingAdminAction, setSavingAdminAction] = useState(false)
+  const [adminToast, setAdminToast] = useState<string | null>(null)
+
+  const showAdminToast = useCallback((msg: string) => {
+    setAdminToast(msg)
+    setTimeout(() => setAdminToast((curr) => (curr === msg ? null : curr)), 3200)
+  }, [])
 
   // Post-Bill Anti-Theft Lock: once the bill is printed, individual items CANNOT be removed/reduced (full bill cancel requires a logged reason)
   const isBillLocked = Boolean(cart.billPrinted) || cart.status === "COMPLETED"
@@ -420,6 +474,20 @@ function MenusContent() {
     }
   }
 
+  // Fetch Explicit Categories (so newly created empty categories also appear)
+  async function fetchCategoriesList() {
+    try {
+      const res = await api.get('/get/categories')
+      const raw = Array.isArray(res?.data?.data) ? res.data.data : []
+      setCached("categories", raw)
+      setExplicitCategories(
+        raw
+          .map((c: any) => String(c?.name || "").trim().toUpperCase())
+          .filter(Boolean)
+      )
+    } catch {}
+  }
+
   // Fetch Tables
   async function fetchTables() {
     try {
@@ -431,10 +499,9 @@ function MenusContent() {
       setAllTables(list)
       if (tableId) {
         const found = list.find((t: TableInfo) => t._id === tableId)
-        if (found) setTable(found)
-        else if (list.length > 0) setTable(list[0])
-      } else if (list.length > 0) {
-        setTable(list[0])
+        setTable(found || null)
+      } else {
+        setTable(null)
       }
     } catch (err) {
       console.error("Failed to load tables", err)
@@ -479,13 +546,24 @@ function MenusContent() {
       setLoading(false)
     }
 
+    const cachedCats = getCached<{ _id: string; name: string }[]>("categories")
+    if (Array.isArray(cachedCats) && cachedCats.length > 0) {
+      setExplicitCategories(
+        cachedCats.map((c) => String(c?.name || "").trim().toUpperCase()).filter(Boolean)
+      )
+    }
+
     const branchKey = getSelectedBranchKey()
     const cachedTables = getCached<TableInfo[]>(`tables:${branchKey}`)
     if (Array.isArray(cachedTables) && cachedTables.length > 0) {
       const sorted = sortTablesNaturally<TableInfo>(cachedTables)
       setAllTables(sorted)
-      const matched = tableId ? sorted.find((t) => t._id === tableId) || sorted[0] : sorted[0]
-      if (matched) setTable(matched)
+      if (tableId) {
+        const matched = sorted.find((t) => t._id === tableId) || null
+        setTable(matched)
+      } else {
+        setTable(null)
+      }
     }
 
     if (tableId) {
@@ -493,6 +571,19 @@ function MenusContent() {
       if (cachedCart && cachedCart.status !== "COMPLETED") {
         setCart(cachedCart)
       }
+    } else {
+      setTable(null)
+      setCart({
+        items: [],
+        subtotal: 0,
+        gstEnabled: true,
+        gstAmount: 0,
+        serviceCharge: 0,
+        totalAmount: 0,
+        status: "PENDING",
+      })
+      lastFetchedCartTableRef.current = ""
+      setDietFilter((prev) => (prev === "selected" ? "all" : prev))
     }
 
     async function init() {
@@ -501,10 +592,11 @@ function MenusContent() {
       }
       const needsMenuFetch = cachedMenus.length === 0 || !isCacheFresh("menus", 2 * 60 * 1000)
       const menuPromise = needsMenuFetch ? fetchMenus() : Promise.resolve()
+      const catPromise = !isCacheFresh("categories", 2 * 60 * 1000) ? fetchCategoriesList() : Promise.resolve()
       const tablePromise = fetchTables()
       const cartPromise = tableId ? fetchCart(tableId) : Promise.resolve()
 
-      await Promise.allSettled([menuPromise, tablePromise, cartPromise])
+      await Promise.allSettled([menuPromise, catPromise, tablePromise, cartPromise])
       setLoading(false)
     }
     init()
@@ -520,6 +612,198 @@ function MenusContent() {
 
   // Active table ID
   const activeTableId = table?._id || tableId || ""
+  const canManageMenu = !activeTableId && isAdmin()
+
+  // Admin: Open Edit Dish modal
+  const openEditMenuItem = useCallback((item: MenuItem) => {
+    setEditingMenuItem(item)
+    setEditDishName(item.name || "")
+    setEditDishPrice(String(item.price ?? ""))
+    setEditDishCategory((item.category || "").toUpperCase())
+    const isVeg = item._isVeg !== undefined ? item._isVeg : computeIsDishVeg(item)
+    setEditDishFoodType(isVeg ? "VEG" : "NON_VEG")
+  }, [])
+
+  const openDeleteMenuItem = useCallback((item: MenuItem) => {
+    setDeletingMenuItem(item)
+  }, [])
+
+  // Admin: Save Dish Edit
+  async function handleSaveDishEdit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editingMenuItem) return
+    const trimmedName = editDishName.trim()
+    const parsedPrice = Number(editDishPrice)
+    const trimmedCat = editDishCategory.trim().toUpperCase()
+    if (!trimmedName || Number.isNaN(parsedPrice) || parsedPrice < 0 || !trimmedCat) return
+
+    setSavingAdminAction(true)
+    try {
+      const res = await api.put(`/menu/${editingMenuItem._id}`, {
+        name: trimmedName,
+        price: parsedPrice,
+        category: trimmedCat,
+        foodType: editDishFoodType,
+      })
+      const updatedDoc = res?.data?.data
+      setMenuItems((prev) => {
+        const next = prev.map((m) =>
+          m._id === editingMenuItem._id
+            ? {
+                ...m,
+                name: updatedDoc?.name || trimmedName,
+                price: updatedDoc?.price ?? parsedPrice,
+                category: (updatedDoc?.category || trimmedCat).toUpperCase(),
+                foodType: updatedDoc?.foodType || editDishFoodType,
+                _isVeg: editDishFoodType === "VEG",
+              }
+            : m
+        )
+        globalCachedMenus = next
+        setCached("menus", next)
+        return next
+      })
+      if (!explicitCategories.includes(trimmedCat)) {
+        setExplicitCategories((prev) => Array.from(new Set([...prev, trimmedCat])).sort())
+      }
+      setEditingMenuItem(null)
+      showAdminToast(`Updated "${trimmedName}"`)
+    } catch (err) {
+      const axiosErr = err as AxiosError<{ message?: string }>
+      alert(axiosErr.response?.data?.message || "Failed to update menu item.")
+    } finally {
+      setSavingAdminAction(false)
+    }
+  }
+
+  // Admin: Confirm Delete Dish
+  async function handleConfirmDeleteDish() {
+    if (!deletingMenuItem) return
+    setSavingAdminAction(true)
+    try {
+      await api.delete(`/menu/${deletingMenuItem._id}`)
+      const targetId = deletingMenuItem._id
+      const targetName = deletingMenuItem.name
+      setMenuItems((prev) => {
+        const next = prev.filter((m) => m._id !== targetId)
+        globalCachedMenus = next
+        setCached("menus", next)
+        return next
+      })
+      setDeletingMenuItem(null)
+      showAdminToast(`Deleted "${targetName}"`)
+    } catch (err) {
+      const axiosErr = err as AxiosError<{ message?: string }>
+      alert(axiosErr.response?.data?.message || "Failed to delete menu item.")
+    } finally {
+      setSavingAdminAction(false)
+    }
+  }
+
+  // Admin: Add New Category
+  async function handleAddCategory(e: React.FormEvent) {
+    e.preventDefault()
+    const trimmed = newCategoryInput.trim().toUpperCase()
+    if (!trimmed) return
+    setSavingAdminAction(true)
+    try {
+      await api.post('/add/category', { name: trimmed })
+      setExplicitCategories((prev) => Array.from(new Set([...prev, trimmed])).sort())
+      invalidatePosCache("categories")
+      setNewCategoryInput("")
+      setShowAddCategoryModal(false)
+      showAdminToast(`Category "${trimmed}" added`)
+    } catch (err) {
+      const axiosErr = err as AxiosError<{ message?: string }>
+      alert(axiosErr.response?.data?.message || "Failed to add category.")
+    } finally {
+      setSavingAdminAction(false)
+    }
+  }
+
+  // Admin: Rename Category (updates category + all dishes inside it)
+  async function handleRenameCategory(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editingCategoryTarget) return
+    const oldUpper = editingCategoryTarget.trim().toUpperCase()
+    const newUpper = editCategoryInput.trim().toUpperCase()
+    if (!newUpper || newUpper === oldUpper) {
+      setEditingCategoryTarget(null)
+      return
+    }
+    setSavingAdminAction(true)
+    try {
+      await api.put(`/category/${encodeURIComponent(oldUpper)}`, { name: newUpper })
+      setMenuItems((prev) => {
+        const next = prev.map((m) =>
+          (m.category || "").trim().toUpperCase() === oldUpper
+            ? { ...m, category: newUpper }
+            : m
+        )
+        globalCachedMenus = next
+        setCached("menus", next)
+        return next
+      })
+      setExplicitCategories((prev) =>
+        Array.from(new Set(prev.map((c) => (c === oldUpper ? newUpper : c)))).sort()
+      )
+      if (selectedCategory.trim().toLowerCase() === oldUpper.toLowerCase()) {
+        setSelectedCategory(newUpper.toLowerCase())
+      }
+      invalidatePosCache("categories")
+      setEditingCategoryTarget(null)
+      showAdminToast(`Category renamed to "${newUpper}"`)
+    } catch (err) {
+      const axiosErr = err as AxiosError<{ message?: string }>
+      alert(axiosErr.response?.data?.message || "Failed to rename category.")
+    } finally {
+      setSavingAdminAction(false)
+    }
+  }
+
+  // Admin: Delete Category (either delete dishes too OR move dishes to GENERAL)
+  async function handleConfirmDeleteCategory(deleteDishes: boolean) {
+    if (!deletingCategoryTarget) return
+    const targetUpper = deletingCategoryTarget.name.trim().toUpperCase()
+    setSavingAdminAction(true)
+    try {
+      await api.delete(`/category/${encodeURIComponent(targetUpper)}?deleteDishes=${deleteDishes}`)
+      setMenuItems((prev) => {
+        const next = deleteDishes
+          ? prev.filter((m) => (m.category || "").trim().toUpperCase() !== targetUpper)
+          : prev.map((m) =>
+              (m.category || "").trim().toUpperCase() === targetUpper
+                ? { ...m, category: "GENERAL" }
+                : m
+            )
+        globalCachedMenus = next
+        setCached("menus", next)
+        return next
+      })
+      setExplicitCategories((prev) => {
+        const filtered = prev.filter((c) => c !== targetUpper)
+        if (!deleteDishes && deletingCategoryTarget.count > 0 && !filtered.includes("GENERAL")) {
+          filtered.push("GENERAL")
+        }
+        return filtered.sort()
+      })
+      if (selectedCategory.trim().toLowerCase() === targetUpper.toLowerCase()) {
+        setSelectedCategory("all")
+      }
+      invalidatePosCache("categories")
+      setDeletingCategoryTarget(null)
+      showAdminToast(
+        deleteDishes
+          ? `Deleted category "${targetUpper}" and its dishes`
+          : `Deleted category "${targetUpper}" (dishes moved to GENERAL)`
+      )
+    } catch (err) {
+      const axiosErr = err as AxiosError<{ message?: string }>
+      alert(axiosErr.response?.data?.message || "Failed to delete category.")
+    } finally {
+      setSavingAdminAction(false)
+    }
+  }
 
   // When active table changes (skip duplicate fetch if init() already fetched this exact tableId)
   useEffect(() => {
@@ -538,6 +822,16 @@ function MenusContent() {
     const counts: Record<string, number> = {}
     let vegCount = 0
     let nonVegCount = 0
+
+    explicitCategories.forEach((catName) => {
+      const trimmed = catName.trim()
+      if (trimmed) {
+        const lowerKey = trimmed.toLowerCase()
+        if (!categoryMap.has(lowerKey)) {
+          categoryMap.set(lowerKey, trimmed.toUpperCase())
+        }
+      }
+    })
 
     menuItems.forEach((item) => {
       const isVeg = item._isVeg !== undefined ? item._isVeg : computeIsDishVeg(item)
@@ -560,7 +854,7 @@ function MenusContent() {
       totalVegCount: vegCount,
       totalNonVegCount: nonVegCount,
     }
-  }, [menuItems])
+  }, [menuItems, explicitCategories])
 
   // Helper to detect if a dish is Vegetarian or Non-Vegetarian
   function isDishVeg(item: MenuItem): boolean {
@@ -1142,9 +1436,13 @@ function MenusContent() {
         inCart={inCart}
         itemId={itemId}
         isBillLocked={isBillLocked}
+        canOrder={Boolean(activeTableId)}
+        canManageMenu={canManageMenu}
         onAddItem={handleAddItem}
         onUpdateQuantity={handleUpdateQuantity}
         onCancelItemTarget={handleCancelItemTarget}
+        onEditMenuItem={openEditMenuItem}
+        onDeleteMenuItem={openDeleteMenuItem}
       />
     )
   }
@@ -1155,7 +1453,7 @@ function MenusContent() {
     <div className="flex-1 h-full max-h-full min-h-0 flex flex-col md:flex-row bg-slate-50 relative overflow-hidden w-full min-w-0 max-w-full font-sans">
       
       {/* 1. LEFT COLUMN: MENU */}
-      <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full md:border-r border-slate-200 bg-white overflow-hidden">
+      <div className={`flex-1 flex flex-col min-h-0 min-w-0 h-full ${activeTableId ? "md:border-r border-slate-200" : ""} bg-white overflow-hidden`}>
         
         {/* Menu Header & Toolbar (Two Clear, Equal-Height Rows) */}
         <div className="px-4 py-3 border-b border-slate-200 space-y-3 shrink-0 min-w-0 w-full bg-white">
@@ -1189,14 +1487,16 @@ function MenusContent() {
                 <span>Add / Manage Dishes</span>
               </Link>
 
-              <button
-                type="button"
-                onClick={() => setShowManualItemModal(true)}
-                className="min-h-10 px-3 py-2 text-xs font-bold uppercase tracking-wide text-[#e02424] bg-[#fdf2f2] border border-[#fde8e8] hover:bg-[#fde8e8] transition-colors flex items-center gap-1.5 cursor-pointer rounded-xl whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
-              >
-                <FiPlus size={14} className="shrink-0" />
-                <span>Manual Item</span>
-              </button>
+              {activeTableId && (
+                <button
+                  type="button"
+                  onClick={() => setShowManualItemModal(true)}
+                  className="min-h-10 px-3 py-2 text-xs font-bold uppercase tracking-wide text-[#e02424] bg-[#fdf2f2] border border-[#fde8e8] hover:bg-[#fde8e8] transition-colors flex items-center gap-1.5 cursor-pointer rounded-xl whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424]"
+                >
+                  <FiPlus size={14} className="shrink-0" />
+                  <span>Manual Item</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -1270,18 +1570,20 @@ function MenusContent() {
                 <span>Non-Veg ({totalNonVegCount})</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setDietFilter("selected")}
-                className={`min-h-8 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] ${
-                  dietFilter === "selected"
-                    ? "bg-[#e02424] text-white shadow-xs"
-                    : "text-slate-700 hover:text-[#e02424] hover:bg-red-50"
-                }`}
-              >
-                <FiCheckCircle size={13} className={`shrink-0 ${dietFilter === "selected" ? "text-white" : "text-[#e02424]"}`} />
-                <span>In Order ({cart.items.length})</span>
-              </button>
+              {activeTableId && (
+                <button
+                  type="button"
+                  onClick={() => setDietFilter("selected")}
+                  className={`min-h-8 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] ${
+                    dietFilter === "selected"
+                      ? "bg-[#e02424] text-white shadow-xs"
+                      : "text-slate-700 hover:text-[#e02424] hover:bg-red-50"
+                  }`}
+                >
+                  <FiCheckCircle size={13} className={`shrink-0 ${dietFilter === "selected" ? "text-white" : "text-[#e02424]"}`} />
+                  <span>In Order ({cart.items.length})</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -1330,9 +1632,24 @@ function MenusContent() {
                 <FiLayers className="text-[#e02424] shrink-0" size={15} />
                 <span>Categories</span>
               </span>
-              <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shrink-0 tabular-nums">
-                {categories.length + 1}
-              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {canManageMenu && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewCategoryInput("")
+                      setShowAddCategoryModal(true)
+                    }}
+                    className="w-7 h-7 rounded-lg bg-[#fdf2f2] hover:bg-[#e02424] text-[#e02424] hover:text-white border border-[#fde8e8] flex items-center justify-center transition cursor-pointer"
+                    title="Add new category"
+                  >
+                    <FiPlus size={14} />
+                  </button>
+                )}
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shrink-0 tabular-nums">
+                  {categories.length + 1}
+                </span>
+              </div>
             </div>
 
             {/* Scrollable category list (scrollbar hidden, scrolling preserved) */}
@@ -1364,29 +1681,71 @@ function MenusContent() {
                 const isSelected = selectedCategory.trim().toLowerCase() === normalized
 
                 return (
-                  <button
+                  <div
                     key={cat}
-                    type="button"
-                    onClick={() => handleSelectCategory(cat)}
-                    className={`w-full min-h-10 flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[14px] font-semibold uppercase tracking-wide transition cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02424] ${
+                    className={`group w-full min-h-10 flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl text-[14px] font-semibold uppercase tracking-wide transition text-left ${
                       isSelected
                         ? "bg-[#e02424] text-white shadow-xs"
                         : "text-slate-700 hover:bg-slate-200/70 hover:text-slate-900"
                     }`}
                   >
-                    <span className="leading-snug whitespace-normal break-words" title={cat}>
-                      {cat}
-                    </span>
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded-full font-bold shrink-0 tabular-nums ${
-                        isSelected
-                          ? "bg-white/25 text-white"
-                          : "bg-slate-200/90 text-slate-700"
-                      }`}
+                    <button
+                      type="button"
+                      onClick={() => handleSelectCategory(cat)}
+                      className="flex-1 min-w-0 text-left cursor-pointer focus-visible:outline-none"
                     >
-                      {count}
-                    </span>
-                  </button>
+                      <span className="leading-snug whitespace-normal break-words block" title={cat}>
+                        {cat}
+                      </span>
+                    </button>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      {canManageMenu && (
+                        <div className="flex items-center gap-0.5 opacity-70 group-hover:opacity-100 transition-opacity">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setEditingCategoryTarget(cat)
+                              setEditCategoryInput(cat)
+                            }}
+                            className={`w-6 h-6 rounded-md flex items-center justify-center transition cursor-pointer ${
+                              isSelected
+                                ? "hover:bg-white/25 text-white"
+                                : "hover:bg-white text-slate-500 hover:text-slate-900"
+                            }`}
+                            title={`Rename ${cat}`}
+                          >
+                            <FiEdit2 size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setDeletingCategoryTarget({ name: cat, count })
+                            }}
+                            className={`w-6 h-6 rounded-md flex items-center justify-center transition cursor-pointer ${
+                              isSelected
+                                ? "hover:bg-white/25 text-white"
+                                : "hover:bg-red-50 text-slate-500 hover:text-[#e02424]"
+                            }`}
+                            title={`Delete ${cat}`}
+                          >
+                            <FiTrash2 size={12} />
+                          </button>
+                        </div>
+                      )}
+                      <span
+                        className={`text-xs px-2 py-0.5 rounded-full font-bold shrink-0 tabular-nums ${
+                          isSelected
+                            ? "bg-white/25 text-white"
+                            : "bg-slate-200/90 text-slate-700"
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </div>
+                  </div>
                 )
               })}
             </div>
@@ -1518,7 +1877,8 @@ function MenusContent() {
 
       </div>
 
-      {/* MOBILE FLOATING ORDER BAR (< md screens) */}
+      {/* MOBILE FLOATING ORDER BAR (< md screens — only shown when a table is selected) */}
+      {activeTableId && (
       <div className="md:hidden fixed bottom-3 inset-x-3 z-30">
         <button
           type="button"
@@ -1546,16 +1906,18 @@ function MenusContent() {
           </div>
         </button>
       </div>
+      )}
 
       {/* MOBILE BACKDROP WHEN ORDER DRAWER IS OPEN */}
-      {showMobileCart && (
+      {activeTableId && showMobileCart && (
         <div
           onClick={() => setShowMobileCart(false)}
           className="md:hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-40"
         />
       )}
 
-      {/* 2. RIGHT COLUMN: CURRENT ORDER PANEL (Static Billing Sidebar — ~360px, never scrolls with menu!) */}
+      {/* 2. RIGHT COLUMN: CURRENT ORDER PANEL (Only shown when a table is selected via ?tableId=...) */}
+      {activeTableId && (
       <div
         className={`${
           showMobileCart ? "fixed inset-y-0 right-0 flex w-[92vw] max-w-[360px] shadow-2xl z-50" : "hidden md:flex"
@@ -1896,78 +2258,110 @@ function MenusContent() {
         </div>
 
       </div>
+      )}
 
       {/* 2.5 CANCEL ITEM OR ALL BILL MODAL */}
       <AnimatePresence>
         {cancelItemTarget && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div
+            onClick={() => setCancelItemTarget(null)}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs font-sans"
+          >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden border border-slate-100"
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.16 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl w-full max-w-[420px] shadow-2xl overflow-hidden border border-slate-200"
             >
-              <div className="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-red-50 text-[#e02424] flex items-center justify-center shrink-0">
-                    <FiAlertCircle size={22} />
+              {/* Header */}
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#fdf2f2] border border-[#fde8e8] text-[#e02424] flex items-center justify-center shrink-0">
+                    <FiAlertCircle size={20} />
                   </div>
-                  <div>
-                    <h3 className="text-lg font-black text-slate-900 tracking-tight leading-snug">Cancel Item or Bill</h3>
-                    <p className="text-xs text-slate-400 font-medium">Table {tableDisplayNum}</p>
+                  <div className="min-w-0">
+                    <h3 className="text-[16px] font-bold text-slate-900 leading-snug">
+                      Remove Item or Cancel Bill
+                    </h3>
+                    <p className="text-[12px] font-medium text-slate-500 mt-0.5">
+                      Table {tableDisplayNum}
+                    </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setCancelItemTarget(null)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer shrink-0"
+                  title="Close"
                 >
                   <FiX size={18} />
                 </button>
               </div>
 
-              <div className="p-5 sm:p-6 space-y-4">
-                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Selected Item</p>
-                      <h4 className="text-sm font-black text-slate-900 mt-0.5">{cancelItemTarget.name}</h4>
+              {/* Body */}
+              <div className="p-5 space-y-4">
+                <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Selected Item
+                  </p>
+                  <div className="flex items-baseline justify-between gap-3 mt-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <h4 className="text-[15px] font-bold text-slate-900 leading-snug break-words">
+                        {cancelItemTarget.name}
+                      </h4>
+                      {cancelItemTarget.quantity > 1 && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-slate-200/80 text-slate-700 text-[11px] font-semibold tabular-nums shrink-0">
+                          ×{cancelItemTarget.quantity}
+                        </span>
+                      )}
                     </div>
-                    <span className="text-base font-black text-[#e02424]">₹{Number(cancelItemTarget.price).toFixed(2)}</span>
+                    <span className="text-[16px] font-bold text-[#e02424] tabular-nums shrink-0">
+                      ₹{(Number(cancelItemTarget.price) * (cancelItemTarget.quantity || 1)).toFixed(2)}
+                    </span>
                   </div>
-                  <p className="text-xs text-slate-500 mt-2">
-                    Do you want to cancel this particular product from the order, or cancel the entire bill?
+                  <p className="text-[13px] font-normal text-slate-600 leading-relaxed mt-2.5">
+                    Remove only this item from the order, or cancel the entire bill for this table.
                   </p>
                 </div>
 
-                <div className="space-y-2.5 pt-1">
+                {/* Actions */}
+                <div className="space-y-2.5">
                   <button
                     type="button"
                     onClick={() => handleCancelParticularProduct(cancelItemTarget)}
-                    className="w-full py-3 px-4 rounded-xl bg-red-50 hover:bg-red-100 text-[#e02424] border border-red-200 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer active:scale-98 shadow-xs"
+                    className="w-full h-11 px-4 rounded-xl bg-[#fdf2f2] hover:bg-[#fde8e8] text-[#e02424] border border-red-200 font-semibold text-[13px] flex items-center justify-center gap-2 transition cursor-pointer active:scale-[0.99]"
                   >
-                    <FiTrash2 size={14} />
-                    <span>Cancel Particular Product</span>
+                    <FiTrash2 size={15} />
+                    <span>Remove This Item Only</span>
                   </button>
 
                   <button
                     type="button"
                     disabled={isCancellingBill}
-                    onClick={handleCancelEntireBill}
-                    className="w-full py-3 px-4 rounded-xl bg-[#e02424] hover:bg-red-700 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer active:scale-98 shadow-md shadow-red-200 disabled:opacity-50"
+                    onClick={() => {
+                      setCancelItemTarget(null)
+                      setCancelBillReason("")
+                      setShowCancelBillConfirm(true)
+                    }}
+                    className="w-full h-11 px-4 rounded-xl bg-[#e02424] hover:bg-[#c81e1e] text-white font-semibold text-[13px] flex items-center justify-center gap-2 transition cursor-pointer active:scale-[0.99] shadow-xs disabled:opacity-50"
                   >
-                    <FiX size={14} />
-                    <span>{isCancellingBill ? "Cancelling Bill..." : "All the Bill can be Cancelled"}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setCancelItemTarget(null)}
-                    className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs uppercase tracking-wider transition cursor-pointer text-center"
-                  >
-                    Keep Item (Go Back)
+                    <FiX size={15} />
+                    <span>Cancel Entire Bill</span>
                   </button>
                 </div>
+              </div>
+
+              {/* Footer */}
+              <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setCancelItemTarget(null)}
+                  className="w-full h-10 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[13px] transition cursor-pointer text-center"
+                >
+                  Keep Item
+                </button>
               </div>
             </motion.div>
           </div>
@@ -1977,23 +2371,31 @@ function MenusContent() {
       {/* CANCEL ENTIRE BILL CONFIRMATION MODAL (Requires Mandatory Reason) */}
       <AnimatePresence>
         {showCancelBillConfirm && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm font-sans">
+          <div
+            onClick={() => {
+              setShowCancelBillConfirm(false)
+              setCancelBillReason("")
+            }}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs font-sans"
+          >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden border border-slate-100"
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.16 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl w-full max-w-[440px] shadow-2xl overflow-hidden border border-slate-200"
             >
-              <div className="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-red-100 text-[#e02424] flex items-center justify-center shrink-0">
-                    <FiAlertCircle size={22} />
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#fdf2f2] border border-[#fde8e8] text-[#e02424] flex items-center justify-center shrink-0">
+                    <FiAlertCircle size={20} />
                   </div>
-                  <div>
-                    <h3 className="text-lg font-black text-slate-900 tracking-tight leading-snug">
-                      {isBillLocked ? "Cancel Printed Bill?" : "Cancel Entire Bill?"}
+                  <div className="min-w-0">
+                    <h3 className="text-[16px] font-bold text-slate-900 leading-snug">
+                      {isBillLocked ? "Cancel Printed Bill" : "Cancel Entire Bill"}
                     </h3>
-                    <p className="text-xs text-slate-500 font-medium">
+                    <p className="text-[12px] text-slate-500 font-medium mt-0.5 tabular-nums">
                       Table {tableDisplayNum} • ₹{(cart.totalAmount || 0).toFixed(2)} ({cart.items.length} items)
                     </p>
                   </div>
@@ -2004,29 +2406,30 @@ function MenusContent() {
                     setShowCancelBillConfirm(false)
                     setCancelBillReason("")
                   }}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer shrink-0"
+                  title="Close"
                 >
                   <FiX size={18} />
                 </button>
               </div>
 
-              <div className="p-5 sm:p-6 space-y-4">
+              <div className="p-5 space-y-4">
                 {isBillLocked ? (
-                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium flex items-start gap-2">
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[12px] text-amber-900 font-medium flex items-start gap-2 leading-relaxed">
                     <FiLock size={14} className="text-amber-600 shrink-0 mt-0.5" />
                     <span>
-                      This bill has already been printed. You must enter a <strong>cancellation reason</strong> — this cancellation will be permanently logged in Order History.
+                      This bill has already been printed. Enter a <strong>cancellation reason</strong> — it will be permanently logged in Order History.
                     </span>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                    Cancel the bill for <strong className="text-slate-900">Table {tableDisplayNum}</strong>? The order will be logged as <strong className="text-[#e02424]">CANCELLED</strong> in Order History and the table will be freed.
+                  <p className="text-[13px] text-slate-600 leading-relaxed">
+                    Cancel the bill for <strong className="text-slate-900">Table {tableDisplayNum}</strong>? The order will be logged as <strong className="text-[#e02424]">Cancelled</strong> in Order History and the table will be freed.
                   </p>
                 )}
 
                 {/* Quick Reason Chips */}
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                  <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 block">
                     Quick Reasons
                   </label>
                   <div className="flex flex-wrap gap-1.5">
@@ -2041,9 +2444,9 @@ function MenusContent() {
                         key={preset}
                         type="button"
                         onClick={() => setCancelBillReason(preset)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                        className={`px-2.5 py-1.5 rounded-lg text-[12px] font-semibold border transition cursor-pointer ${
                           cancelBillReason === preset
-                            ? "bg-red-50 text-[#e02424] border-red-300"
+                            ? "bg-[#fdf2f2] text-[#e02424] border-red-300"
                             : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                         }`}
                       >
@@ -2055,7 +2458,7 @@ function MenusContent() {
 
                 {/* Mandatory Cancellation Reason Input */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-800 block">
+                  <label className="text-[12px] font-semibold text-slate-800 block">
                     Cancellation Reason <span className="text-[#e02424]">*</span>
                   </label>
                   <textarea
@@ -2063,38 +2466,37 @@ function MenusContent() {
                     value={cancelBillReason}
                     onChange={(e) => setCancelBillReason(e.target.value)}
                     placeholder="Enter exact reason for cancelling this bill (required)..."
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]/30 focus:border-[#e02424] text-xs font-medium text-slate-800 resize-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]/25 focus:border-[#e02424] text-[13px] text-slate-800 resize-none"
                     autoFocus
                   />
                   {cancelBillReason.trim().length > 0 && cancelBillReason.trim().length < 3 && (
-                    <p className="text-[11px] text-[#e02424] font-semibold">
+                    <p className="text-[12px] text-[#e02424] font-semibold">
                       Please enter at least 3 characters.
                     </p>
                   )}
                 </div>
+              </div>
 
-                <div className="space-y-2 pt-1">
-                  <button
-                    type="button"
-                    disabled={isCancellingBill || cancelBillReason.trim().length < 3}
-                    onClick={handleCancelEntireBill}
-                    className="w-full py-3 px-4 rounded-xl bg-[#e02424] hover:bg-red-700 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer active:scale-98 shadow-md shadow-red-200 disabled:opacity-45 disabled:cursor-not-allowed"
-                  >
-                    <FiTrash2 size={14} />
-                    <span>{isCancellingBill ? "Cancelling Bill..." : "Confirm Cancel Bill"}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowCancelBillConfirm(false)
-                      setCancelBillReason("")
-                    }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs uppercase tracking-wider transition cursor-pointer text-center"
-                  >
-                    No, Keep Order
-                  </button>
-                </div>
+              <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCancelBillConfirm(false)
+                    setCancelBillReason("")
+                  }}
+                  className="h-10 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[13px] transition cursor-pointer text-center"
+                >
+                  Keep Order
+                </button>
+                <button
+                  type="button"
+                  disabled={isCancellingBill || cancelBillReason.trim().length < 3}
+                  onClick={handleCancelEntireBill}
+                  className="h-10 px-4 rounded-xl bg-[#e02424] hover:bg-[#c81e1e] text-white font-semibold text-[13px] flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-[0.99] shadow-xs disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <FiTrash2 size={14} />
+                  <span>{isCancellingBill ? "Cancelling..." : "Cancel Bill"}</span>
+                </button>
               </div>
             </motion.div>
           </div>
@@ -2514,6 +2916,461 @@ function MenusContent() {
             </div>
           )
         })()}
+      </AnimatePresence>
+
+      {/* ADMIN TOAST NOTIFICATION */}
+      <AnimatePresence>
+        {adminToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            className="fixed bottom-5 right-5 z-[120] flex items-center gap-2 rounded-xl bg-slate-900 text-white px-4 py-2.5 text-[13px] font-semibold shadow-xl border border-slate-700"
+          >
+            <FiCheckCircle size={15} className="text-emerald-400 shrink-0" />
+            <span>{adminToast}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ADMIN MODAL: EDIT MENU ITEM */}
+      <AnimatePresence>
+        {editingMenuItem && (
+          <div
+            onClick={() => setEditingMenuItem(null)}
+            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs font-sans"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.16 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl w-full max-w-[440px] shadow-2xl overflow-hidden border border-slate-200"
+            >
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#fdf2f2] border border-[#fde8e8] text-[#e02424] flex items-center justify-center shrink-0">
+                    <FiEdit2 size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-[16px] font-bold text-slate-900 leading-snug">Edit Menu Item</h3>
+                    <p className="text-[12px] text-slate-500 font-medium">Update dish name, price, category, or diet</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingMenuItem(null)}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                >
+                  <FiX size={18} />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveDishEdit}>
+                <div className="p-5 space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[12px] font-semibold text-slate-700 block">Dish Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={editDishName}
+                      onChange={(e) => setEditDishName(e.target.value)}
+                      className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]/25 focus:border-[#e02424] text-[14px] font-medium text-slate-900"
+                      placeholder="Enter dish name"
+                      autoFocus
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="text-[12px] font-semibold text-slate-700 block">Price (₹)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        required
+                        value={editDishPrice}
+                        onChange={(e) => setEditDishPrice(e.target.value)}
+                        className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]/25 focus:border-[#e02424] text-[14px] font-semibold text-slate-900 tabular-nums"
+                        placeholder="0.00"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[12px] font-semibold text-slate-700 block">Diet Type</label>
+                      <div className="grid grid-cols-2 gap-1.5 h-10">
+                        <button
+                          type="button"
+                          onClick={() => setEditDishFoodType("VEG")}
+                          className={`rounded-xl text-[12px] font-bold border transition cursor-pointer ${
+                            editDishFoodType === "VEG"
+                              ? "bg-emerald-600 text-white border-emerald-600"
+                              : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-emerald-50"
+                          }`}
+                        >
+                          Veg
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditDishFoodType("NON_VEG")}
+                          className={`rounded-xl text-[12px] font-bold border transition cursor-pointer ${
+                            editDishFoodType === "NON_VEG"
+                              ? "bg-rose-700 text-white border-rose-700"
+                              : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-rose-50"
+                          }`}
+                        >
+                          Non-Veg
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[12px] font-semibold text-slate-700 block">Category</label>
+                    <input
+                      type="text"
+                      list="pos-edit-category-list"
+                      required
+                      value={editDishCategory}
+                      onChange={(e) => setEditDishCategory(e.target.value)}
+                      className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]/25 focus:border-[#e02424] text-[14px] font-medium text-slate-900 uppercase"
+                      placeholder="Select or type category"
+                    />
+                    <datalist id="pos-edit-category-list">
+                      {categories.map((cat) => (
+                        <option key={cat} value={cat} />
+                      ))}
+                    </datalist>
+                  </div>
+                </div>
+
+                <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setEditingMenuItem(null)}
+                    className="h-10 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[13px] transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingAdminAction}
+                    className="h-10 px-4 rounded-xl bg-[#e02424] hover:bg-[#c81e1e] text-white font-semibold text-[13px] transition cursor-pointer shadow-xs disabled:opacity-50"
+                  >
+                    {savingAdminAction ? "Saving..." : "Save Changes"}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ADMIN MODAL: DELETE MENU ITEM */}
+      <AnimatePresence>
+        {deletingMenuItem && (
+          <div
+            onClick={() => setDeletingMenuItem(null)}
+            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs font-sans"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.16 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl w-full max-w-[420px] shadow-2xl overflow-hidden border border-slate-200"
+            >
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#fdf2f2] border border-[#fde8e8] text-[#e02424] flex items-center justify-center shrink-0">
+                    <FiTrash2 size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-[16px] font-bold text-slate-900 leading-snug">Delete Menu Item</h3>
+                    <p className="text-[12px] text-slate-500 font-medium">This permanently removes the dish from the menu</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDeletingMenuItem(null)}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                >
+                  <FiX size={18} />
+                </button>
+              </div>
+
+              <div className="p-5">
+                <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      {deletingMenuItem.category || "Menu Item"}
+                    </p>
+                    <h4 className="text-[15px] font-bold text-slate-900 mt-0.5 break-words">
+                      {deletingMenuItem.name}
+                    </h4>
+                  </div>
+                  <span className="text-[16px] font-bold text-[#e02424] tabular-nums shrink-0">
+                    ₹{Number(deletingMenuItem.price).toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setDeletingMenuItem(null)}
+                  className="h-10 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[13px] transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={savingAdminAction}
+                  onClick={handleConfirmDeleteDish}
+                  className="h-10 px-4 rounded-xl bg-[#e02424] hover:bg-[#c81e1e] text-white font-semibold text-[13px] flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs disabled:opacity-50"
+                >
+                  <FiTrash2 size={14} />
+                  <span>{savingAdminAction ? "Deleting..." : "Delete Dish"}</span>
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ADMIN MODAL: ADD CATEGORY */}
+      <AnimatePresence>
+        {showAddCategoryModal && (
+          <div
+            onClick={() => setShowAddCategoryModal(false)}
+            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs font-sans"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.16 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl w-full max-w-[400px] shadow-2xl overflow-hidden border border-slate-200"
+            >
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#fdf2f2] border border-[#fde8e8] text-[#e02424] flex items-center justify-center shrink-0">
+                    <FiLayers size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-[16px] font-bold text-slate-900 leading-snug">Add Category</h3>
+                    <p className="text-[12px] text-slate-500 font-medium">Create a new menu category</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddCategoryModal(false)}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                >
+                  <FiX size={18} />
+                </button>
+              </div>
+
+              <form onSubmit={handleAddCategory}>
+                <div className="p-5 space-y-1.5">
+                  <label className="text-[12px] font-semibold text-slate-700 block">Category Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={newCategoryInput}
+                    onChange={(e) => setNewCategoryInput(e.target.value)}
+                    className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]/25 focus:border-[#e02424] text-[14px] font-medium text-slate-900 uppercase"
+                    placeholder="e.g. STARTERS, BIRIYANI"
+                    autoFocus
+                  />
+                </div>
+                <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddCategoryModal(false)}
+                    className="h-10 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[13px] transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingAdminAction || !newCategoryInput.trim()}
+                    className="h-10 px-4 rounded-xl bg-[#e02424] hover:bg-[#c81e1e] text-white font-semibold text-[13px] transition cursor-pointer shadow-xs disabled:opacity-50"
+                  >
+                    {savingAdminAction ? "Adding..." : "Add Category"}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ADMIN MODAL: RENAME CATEGORY */}
+      <AnimatePresence>
+        {editingCategoryTarget && (
+          <div
+            onClick={() => setEditingCategoryTarget(null)}
+            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs font-sans"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.16 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl w-full max-w-[420px] shadow-2xl overflow-hidden border border-slate-200"
+            >
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#fdf2f2] border border-[#fde8e8] text-[#e02424] flex items-center justify-center shrink-0">
+                    <FiEdit2 size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-[16px] font-bold text-slate-900 leading-snug">Rename Category</h3>
+                    <p className="text-[12px] text-slate-500 font-medium">All dishes in this category will update automatically</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingCategoryTarget(null)}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                >
+                  <FiX size={18} />
+                </button>
+              </div>
+
+              <form onSubmit={handleRenameCategory}>
+                <div className="p-5 space-y-3">
+                  <div className="text-[12px] text-slate-500">
+                    Current name: <strong className="text-slate-800">{editingCategoryTarget}</strong>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[12px] font-semibold text-slate-700 block">New Category Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={editCategoryInput}
+                      onChange={(e) => setEditCategoryInput(e.target.value)}
+                      className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#e02424]/25 focus:border-[#e02424] text-[14px] font-medium text-slate-900 uppercase"
+                      autoFocus
+                    />
+                  </div>
+                </div>
+
+                <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setEditingCategoryTarget(null)}
+                    className="h-10 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[13px] transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingAdminAction || !editCategoryInput.trim()}
+                    className="h-10 px-4 rounded-xl bg-[#e02424] hover:bg-[#c81e1e] text-white font-semibold text-[13px] transition cursor-pointer shadow-xs disabled:opacity-50"
+                  >
+                    {savingAdminAction ? "Saving..." : "Rename Category"}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ADMIN MODAL: DELETE CATEGORY */}
+      <AnimatePresence>
+        {deletingCategoryTarget && (
+          <div
+            onClick={() => setDeletingCategoryTarget(null)}
+            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs font-sans"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.16 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl w-full max-w-[440px] shadow-2xl overflow-hidden border border-slate-200"
+            >
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#fdf2f2] border border-[#fde8e8] text-[#e02424] flex items-center justify-center shrink-0">
+                    <FiTrash2 size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-[16px] font-bold text-slate-900 leading-snug">Delete Category</h3>
+                    <p className="text-[12px] text-slate-500 font-medium">
+                      {deletingCategoryTarget.name} ({deletingCategoryTarget.count} dishes)
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDeletingCategoryTarget(null)}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                >
+                  <FiX size={18} />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4">
+                <p className="text-[13px] text-slate-600 leading-relaxed">
+                  {deletingCategoryTarget.count > 0
+                    ? `This category contains ${deletingCategoryTarget.count} dish${deletingCategoryTarget.count === 1 ? "" : "es"}. Choose whether to keep the dishes (moved to GENERAL) or delete them permanently.`
+                    : `Remove the empty category "${deletingCategoryTarget.name}" from your menu?`}
+                </p>
+
+                <div className="space-y-2.5">
+                  <button
+                    type="button"
+                    disabled={savingAdminAction}
+                    onClick={() => handleConfirmDeleteCategory(false)}
+                    className="w-full h-11 px-4 rounded-xl bg-[#fdf2f2] hover:bg-[#fde8e8] text-[#e02424] border border-red-200 font-semibold text-[13px] flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+                  >
+                    <FiTrash2 size={15} />
+                    <span>
+                      {deletingCategoryTarget.count > 0
+                        ? "Delete Category Only (Keep Dishes in GENERAL)"
+                        : "Delete Category"}
+                    </span>
+                  </button>
+
+                  {deletingCategoryTarget.count > 0 && (
+                    <button
+                      type="button"
+                      disabled={savingAdminAction}
+                      onClick={() => handleConfirmDeleteCategory(true)}
+                      className="w-full h-11 px-4 rounded-xl bg-[#e02424] hover:bg-[#c81e1e] text-white font-semibold text-[13px] flex items-center justify-center gap-2 transition cursor-pointer shadow-xs disabled:opacity-50"
+                    >
+                      <FiTrash2 size={15} />
+                      <span>
+                        {savingAdminAction
+                          ? "Deleting..."
+                          : `Delete Category & All ${deletingCategoryTarget.count} Dishes`}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setDeletingCategoryTarget(null)}
+                  className="w-full h-10 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[13px] transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
       </AnimatePresence>
 
     </div>
