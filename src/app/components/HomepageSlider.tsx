@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { FiChevronLeft, FiChevronRight, FiArrowRight } from "react-icons/fi";
 
@@ -61,6 +61,7 @@ const slides = [
 export default function HotelSlider() {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
   const slideDuration = 5000; // 5 seconds per slide
 
   const nextSlide = useCallback(() => {
@@ -89,243 +90,282 @@ export default function HotelSlider() {
   const activeSlide = slides[currentSlide];
 
   return (
-    <section className="w-full bg-white py-6 sm:py-12">
-      <div className="mx-auto max-w-[1400px] px-3 sm:px-6 lg:px-8">
-        {/* ========================================================================= */}
-        {/* MAIN SLIDER STAGE                                                         */}
-        {/* ========================================================================= */}
-        <div
-          onMouseEnter={() => setIsPaused(true)}
-          onMouseLeave={() => setIsPaused(false)}
-          className="group relative overflow-hidden rounded-2xl sm:rounded-[36px] bg-gray-950 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.35)] min-h-[480px] sm:min-h-[560px] lg:min-h-[640px] flex items-center"
+    <div
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      className="relative w-full min-h-[100svh] bg-[#151B2E] overflow-hidden flex flex-col justify-between"
+    >
+      {/* ========================================================================= */}
+      {/* FULL-BLEED BACKGROUND IMAGE WITH SLOW KEN BURNS ZOOM & CROSSFADE          */}
+      {/* ========================================================================= */}
+      <AnimatePresence mode="sync" initial={false}>
+        <motion.div
+          key={currentSlide}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: prefersReducedMotion ? 0.15 : 0.7, ease: "easeInOut" }}
+          className="absolute inset-0 w-full h-full overflow-hidden"
         >
-          {/* BACKGROUND IMAGE WITH CINEMATIC CROSS-FADE & KEN BURNS ZOOM */}
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.div
-              key={currentSlide}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.8, ease: "easeInOut" }}
-              className="absolute inset-0 w-full h-full overflow-hidden"
-            >
-              {/* Gentle Ken Burns scale animation */}
-              <motion.img
-                src={activeSlide.image}
-                alt={activeSlide.title}
-                initial={{ scale: 1.08 }}
-                animate={{ scale: 1.0 }}
-                transition={{ duration: 5.5, ease: "easeOut" }}
-                className="absolute inset-0 h-full w-full object-cover object-center filter brightness-95"
-              />
+          <motion.img
+            src={activeSlide.image}
+            alt={activeSlide.title}
+            initial={prefersReducedMotion ? { scale: 1 } : { scale: 1.07 }}
+            animate={{ scale: 1 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 6.2, ease: "easeOut" }}
+            className="absolute inset-0 h-full w-full object-cover object-center"
+          />
 
-              {/* Rich cinematic vignette gradient: Dark on left for text legibility, transparent on right for photography beauty */}
-              <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/20" />
-              <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-              <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/40 to-transparent" />
-            </motion.div>
-          </AnimatePresence>
+          {/* Directional luxury scrims for crisp contrast behind headline, navbar, and bottom tabs */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#151B2E]/92 via-[#151B2E]/68 to-[#151B2E]/25" />
+          <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-[#151B2E]/80 via-[#151B2E]/35 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-[#151B2E]/95 via-[#151B2E]/60 to-transparent" />
+        </motion.div>
+      </AnimatePresence>
 
-          {/* SLIDE CONTENT (ANIMATED STAGGERED ENTRANCE) */}
-          <div className="relative z-10 w-full px-5 py-8 sm:px-12 lg:px-20 xl:px-24">
-            <div className="max-w-2xl text-white">
-              {/* Badge & Number */}
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={`badge-${currentSlide}`}
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.4 }}
-                  className="mb-3 sm:mb-5 flex items-center gap-2.5 sm:gap-3"
-                >
-                  <span className="flex h-7 w-7 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-white/30 bg-white/10 text-[11px] sm:text-xs font-bold backdrop-blur-md text-white shadow-xs">
-                    {String(currentSlide + 1).padStart(2, "0")}
-                  </span>
-                  <div className="h-px w-8 sm:w-10 bg-white/40" />
-                  <span className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.2em] text-red-300">
-                    {activeSlide.badge}
-                  </span>
-                </motion.div>
-              </AnimatePresence>
+      {/* ========================================================================= */}
+      {/* MAIN HERO CONTENT (LEFT-ALIGNED EDITORIAL HEADLINE & CTAs)                */}
+      {/* ========================================================================= */}
+      <div className="relative z-10 flex-1 flex items-center pt-28 pb-10 sm:pt-32 lg:pt-36">
+        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-3xl text-white">
+            {/* Slide Kicker & Index */}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={`badge-${currentSlide}`}
+                initial={prefersReducedMotion ? false : { opacity: 0, x: -14 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 10 }}
+                transition={{ duration: 0.35, ease: "easeOut" }}
+                className="mb-5 flex items-center gap-3"
+              >
+                <span className="inline-flex h-8 w-8 items-center justify-center border border-[#B98A3E]/70 bg-[#151B2E]/60 text-xs font-bold tracking-wider text-[#E6C280] backdrop-blur-sm">
+                  {String(currentSlide + 1).padStart(2, "0")}
+                </span>
+                <span className="h-px w-10 bg-[#B98A3E]/80" aria-hidden="true" />
+                <span className="text-xs sm:text-sm font-bold uppercase tracking-[0.22em] text-[#E6C280]">
+                  {activeSlide.badge}
+                </span>
+              </motion.div>
+            </AnimatePresence>
 
-              {/* Slide Title */}
-              <AnimatePresence mode="wait">
-                <motion.h2
-                  key={`title-${currentSlide}`}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -15 }}
-                  transition={{ duration: 0.5, delay: 0.05 }}
-                  className="text-2xl sm:text-4xl lg:text-[52px] font-black leading-[1.15] tracking-tight text-white drop-shadow-sm"
-                >
-                  {activeSlide.title}
-                </motion.h2>
-              </AnimatePresence>
+            {/* Primary Display Headline */}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.h1
+                key={`title-${currentSlide}`}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
+                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                className="font-display text-4xl sm:text-5xl lg:text-[68px] font-bold leading-[1.06] tracking-tight text-white"
+              >
+                {activeSlide.title}
+              </motion.h1>
+            </AnimatePresence>
 
-              {/* Tagline / Subtitle */}
-              <AnimatePresence mode="wait">
-                <motion.p
-                  key={`tagline-${currentSlide}`}
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.4, delay: 0.1 }}
-                  className="mt-2 sm:mt-3 text-xs sm:text-base font-bold text-amber-200/90 tracking-wide uppercase"
-                >
-                  {activeSlide.tagline}
-                </motion.p>
-              </AnimatePresence>
+            {/* Tagline */}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.p
+                key={`tagline-${currentSlide}`}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.38, delay: 0.05 }}
+                className="mt-4 text-sm sm:text-base font-bold uppercase tracking-[0.18em] text-white/85"
+              >
+                {activeSlide.tagline}
+              </motion.p>
+            </AnimatePresence>
 
-              {/* Slide Description */}
-              <AnimatePresence mode="wait">
-                <motion.p
-                  key={`desc-${currentSlide}`}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.5, delay: 0.15 }}
-                  className="mt-3 sm:mt-4 max-w-xl text-xs sm:text-base lg:text-lg leading-relaxed text-gray-200 font-normal drop-shadow"
-                >
-                  {activeSlide.description}
-                </motion.p>
-              </AnimatePresence>
+            {/* Description (>= 16px, strong contrast) */}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.p
+                key={`desc-${currentSlide}`}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.42, delay: 0.08 }}
+                className="mt-4 max-w-2xl text-base sm:text-lg lg:text-xl leading-relaxed text-white/90 font-normal"
+              >
+                {activeSlide.description}
+              </motion.p>
+            </AnimatePresence>
 
-              {/* Action CTA Button */}
+            {/* Primary & Secondary Action Buttons */}
+            <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={`btn-${currentSlide}`}
-                initial={{ opacity: 0, y: 15 }}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.2 }}
-                className="mt-6 sm:mt-8 flex flex-wrap items-center gap-3 sm:gap-4"
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.4, delay: 0.12 }}
+                className="mt-8 sm:mt-10 flex flex-wrap items-center gap-4"
               >
                 <Link
                   href="/user/login"
-                  className="inline-flex items-center gap-2 sm:gap-3 rounded-full bg-[#e02424] hover:bg-[#c81e1e] px-5 sm:px-7 py-2.5 sm:py-3.5 text-xs sm:text-sm font-bold text-white shadow-lg shadow-red-600/30 transition-all duration-300 hover:scale-105"
+                  className="focus-on-dark inline-flex items-center gap-3 rounded-lg bg-[#D71F2B] hover:bg-[#B81722] px-7 py-4 text-base font-bold text-white shadow-xl shadow-black/30 transition-all duration-200 hover:-translate-y-0.5"
                 >
                   <span>{activeSlide.cta}</span>
-                  <span className="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full bg-white/20">
-                    <FiArrowRight size={13} />
-                  </span>
+                  <FiArrowRight size={18} aria-hidden="true" />
                 </Link>
 
                 <a
                   href="#pricing"
-                  className="inline-flex items-center justify-center px-4 sm:px-6 py-2.5 sm:py-3.5 rounded-full text-xs sm:text-sm font-bold text-white/90 bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 transition duration-300"
+                  className="focus-on-dark inline-flex items-center justify-center px-7 py-4 rounded-lg text-base font-bold text-white bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/35 transition-all duration-200"
                 >
                   View Pricing
                 </a>
               </motion.div>
+            </AnimatePresence>
+          </div>
+        </div>
+      </div>
+
+      {/* ========================================================================= */}
+      {/* BOTTOM CONTROLS: ARROWS, DOTS & 5 KEY-CARD SLIDE TABS INSIDE HERO         */}
+      {/* ========================================================================= */}
+      <div className="relative z-20 w-full pb-6 sm:pb-8 lg:pb-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          {/* Controls Strip: Pagination Dots + Previous/Next Arrows */}
+          <div className="flex items-center justify-between gap-4 mb-5">
+            {/* Pagination Dots */}
+            <div
+              className="flex items-center gap-2 rounded-full border border-white/20 bg-[#151B2E]/60 px-3.5 py-2 backdrop-blur-md"
+              role="group"
+              aria-label="Slide pagination"
+            >
+              {slides.map((slide, index) => (
+                <button
+                  key={slide.title}
+                  type="button"
+                  onClick={() => goToSlide(index)}
+                  aria-label={`Go to slide ${index + 1}`}
+                  aria-current={currentSlide === index ? "true" : undefined}
+                  className={`focus-on-dark h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                    currentSlide === index
+                      ? "w-8 bg-[#D71F2B]"
+                      : "w-2 bg-white/45 hover:bg-white/80"
+                  }`}
+                />
+              ))}
+            </div>
+
+            {/* Prev / Next Navigation Arrows */}
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={prevSlide}
+                aria-label="Previous slide"
+                className="focus-on-dark flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-[#151B2E]/65 text-white backdrop-blur-md transition-all duration-200 hover:bg-white hover:text-[#151B2E] cursor-pointer"
+              >
+                <FiChevronLeft size={20} />
+              </button>
+
+              <button
+                type="button"
+                onClick={nextSlide}
+                aria-label="Next slide"
+                className="focus-on-dark flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-[#151B2E]/65 text-white backdrop-blur-md transition-all duration-200 hover:bg-white hover:text-[#151B2E] cursor-pointer"
+              >
+                <FiChevronRight size={20} />
+              </button>
             </div>
           </div>
 
-          {/* LEFT & RIGHT NAVIGATION ARROW BUTTONS */}
-          <button
-            onClick={prevSlide}
-            aria-label="Previous slide"
-            className="absolute left-2 sm:left-6 top-1/2 z-20 flex h-10 w-10 sm:h-14 sm:w-14 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/40 text-white shadow-xl backdrop-blur-md transition-all duration-300 hover:scale-110 hover:bg-white hover:text-gray-950 cursor-pointer"
+          {/* 5 Interactive Hotel Key-Card Tabs along the Bottom Inside the Hero */}
+          <div
+            className="flex gap-3 overflow-x-auto pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible scrollbar-none"
+            role="tablist"
+            aria-label="Hero feature slides"
           >
-            <FiChevronLeft size={20} />
-          </button>
-
-          <button
-            onClick={nextSlide}
-            aria-label="Next slide"
-            className="absolute right-2 sm:right-6 top-1/2 z-20 flex h-10 w-10 sm:h-14 sm:w-14 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/40 text-white shadow-xl backdrop-blur-md transition-all duration-300 hover:scale-110 hover:bg-white hover:text-gray-950 cursor-pointer"
-          >
-            <FiChevronRight size={20} />
-          </button>
-
-          {/* PAGINATION DOTS */}
-          <div className="absolute bottom-4 sm:bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 sm:gap-2 rounded-full border border-white/15 bg-black/40 px-3 py-2 sm:px-4 sm:py-2.5 backdrop-blur-md">
-            {slides.map((_, index) => (
-              <button
-                key={index}
-                onClick={() => goToSlide(index)}
-                aria-label={`Go to slide ${index + 1}`}
-                className={`h-1.5 sm:h-2 rounded-full transition-all duration-400 cursor-pointer ${
-                  currentSlide === index
-                    ? "w-6 sm:w-8 bg-[#e02424]"
-                    : "w-1.5 sm:w-2 bg-white/40 hover:bg-white/70"
-                }`}
-              />
-            ))}
-          </div>
-
-          {/* PROGRESS BAR ACROSS BOTTOM */}
-          <div className="absolute bottom-0 left-0 z-20 h-1 w-full bg-white/15">
-            <motion.div
-              key={`${currentSlide}-${isPaused}`}
-              initial={{ width: "0%" }}
-              animate={{ width: isPaused ? undefined : "100%" }}
-              transition={{
-                duration: slideDuration / 1000,
-                ease: "linear",
-              }}
-              className="h-full bg-[#e02424]"
-            />
-          </div>
-        </div>
-
-        {/* ========================================================================= */}
-        {/* INTERACTIVE FEATURE CARD TABS (Scrollable on mobile, grid on desktop)     */}
-        {/* ========================================================================= */}
-        <div className="mt-4 sm:mt-6 flex gap-2.5 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 lg:grid-cols-5 sm:overflow-visible scrollbar-none">
-          {slides.map((slide, index) => {
-            const isActive = currentSlide === index;
-            return (
-              <button
-                key={index}
-                onClick={() => goToSlide(index)}
-                className={`group relative shrink-0 w-[200px] sm:w-auto rounded-xl sm:rounded-2xl border p-3 sm:p-4 text-left transition-all duration-300 cursor-pointer ${
-                  isActive
-                    ? "border-[#e02424]/40 bg-red-50/60 shadow-md ring-1 ring-[#e02424]/30 -translate-y-0.5"
-                    : "border-gray-200/80 bg-white hover:-translate-y-1 hover:border-gray-300 hover:shadow-md"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`text-xs font-black tracking-wider ${
-                      isActive ? "text-[#e02424]" : "text-gray-400"
-                    }`}
-                  >
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-
-                  <span
-                    className={`h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full transition-all duration-300 ${
-                      isActive
-                        ? "bg-[#e02424] scale-110 shadow-xs shadow-red-500/50"
-                        : "bg-gray-200 group-hover:bg-gray-400"
-                    }`}
-                  />
-                </div>
-
-                <p
-                  className={`mt-2 sm:mt-2.5 line-clamp-1 sm:line-clamp-2 text-xs sm:text-sm font-bold leading-snug ${
-                    isActive ? "text-gray-950 font-black" : "text-gray-700"
+            {slides.map((slide, index) => {
+              const isActive = currentSlide === index;
+              return (
+                <div
+                  key={slide.title}
+                  className={`shrink-0 w-[235px] sm:w-[250px] lg:w-auto p-[1px] keycard-shape-sm transition-all duration-300 ${
+                    isActive
+                      ? "bg-[#B98A3E]/85 shadow-2xl shadow-black/40 -translate-y-0.5"
+                      : "bg-white/20 hover:bg-white/40"
                   }`}
                 >
-                  {slide.title}
-                </p>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => goToSlide(index)}
+                    className={`focus-on-dark relative w-full h-full keycard-shape-sm px-4 pt-3.5 pb-4 text-left transition-colors duration-250 cursor-pointer flex flex-col justify-between ${
+                      isActive
+                        ? "bg-white text-[#151B2E]"
+                        : "bg-[#151B2E]/78 hover:bg-[#151B2E]/90 text-white backdrop-blur-md"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span
+                          className={`text-xs font-extrabold tracking-[0.16em] ${
+                            isActive ? "text-[#D71F2B]" : "text-[#E6C280]"
+                          }`}
+                        >
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+                        <span
+                          className={`h-2 w-2 rounded-full transition-colors ${
+                            isActive ? "bg-[#D71F2B]" : "bg-white/35"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </div>
 
-                {/* Subtitle tag */}
-                <p className="mt-0.5 sm:mt-1 text-[10px] sm:text-[11px] font-semibold text-gray-500 truncate">
-                  {slide.tagline}
-                </p>
+                      <p
+                        className={`font-display text-sm sm:text-[15px] font-bold leading-snug line-clamp-1 ${
+                          isActive ? "text-[#151B2E]" : "text-white"
+                        }`}
+                      >
+                        {slide.title}
+                      </p>
 
-                {/* Active bottom accent bar */}
-                {isActive && (
-                  <motion.div
-                    layoutId="activeTabAccent"
-                    className="absolute bottom-0 left-3 right-3 h-0.5 bg-[#e02424] rounded-full"
-                  />
-                )}
-              </button>
-            );
-          })}
+                      <p
+                        className={`mt-1 text-xs font-medium truncate ${
+                          isActive ? "text-[#3A435C]" : "text-white/80"
+                        }`}
+                      >
+                        {slide.tagline}
+                      </p>
+                    </div>
+
+                    {/* Progress bar on the active tab */}
+                    <div
+                      className={`absolute inset-x-0 bottom-0 h-1 ${
+                        isActive ? "bg-[#F3F5F8]" : "bg-transparent"
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.div
+                          key={`${currentSlide}-${isPaused}`}
+                          initial={{ width: prefersReducedMotion ? "100%" : "0%" }}
+                          animate={
+                            prefersReducedMotion
+                              ? { width: "100%" }
+                              : isPaused
+                              ? undefined
+                              : { width: "100%" }
+                          }
+                          transition={{
+                            duration: prefersReducedMotion ? 0 : slideDuration / 1000,
+                            ease: "linear",
+                          }}
+                          className="h-full bg-[#D71F2B]"
+                        />
+                      )}
+                    </div>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
-    </section>
+    </div>
   );
 }

@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import HotelSlider from "./components/HomepageSlider";
+import { AnimatedStatNumber, ParallaxCtaBanner } from "./components/LandingMotion";
 import {
   FiArrowRight,
   FiCheck,
@@ -19,8 +20,6 @@ import {
   FiCalendar,
   FiDollarSign,
   FiGlobe,
-  FiSearch,
-  FiBell,
   FiPlus,
 } from "react-icons/fi";
 import {
@@ -28,7 +27,6 @@ import {
   MdOutlineTableRestaurant,
   MdOutlineCleaningServices,
   MdOutlineSoupKitchen,
-  MdHotel,
 } from "react-icons/md";
 import { FaXTwitter, FaLinkedinIn, FaYoutube } from "react-icons/fa6";
 
@@ -47,993 +45,1437 @@ export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
-  // Track window scroll for enhanced sticky navbar styling
+  // Track window scroll for transparent-to-solid navbar styling
   useEffect(() => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 20);
     };
-    window.addEventListener("scroll", handleScroll);
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  // Lock body scroll when full mobile menu is open
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [mobileMenuOpen]);
+
   return (
-    <div className="min-h-screen bg-white text-gray-900 font-sans selection:bg-red-500 selection:text-white relative">
-      {/* ========================================================================= */}
-      {/* 1. STICKY TOP NAVBAR                                                      */}
-      {/* ========================================================================= */}
-      <header
-        className={`sticky top-0 z-50 transition-all duration-300 ${
-          scrolled
-            ? "bg-white/95 backdrop-blur-md shadow-md border-b border-gray-200/80"
-            : "bg-white/90 backdrop-blur-xs border-b border-gray-100"
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          {/* Logo */}
-          <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-            <motion.div
-              whileHover={{ rotate: 5, scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#9b1c1c] via-[#e02424] to-[#f05252] flex items-center justify-center text-white shadow-md shadow-red-500/20"
-            >
-              <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                <path d="M19 2H5C3.89543 2 3 2.89543 3 4V20C3 21.1046 3.89543 22 5 22H19C20.1046 22 21 21.1046 21 20V4C21 2.89543 20.1046 2 19 2ZM7 6H9V8H7V6ZM7 10H9V12H7V10ZM7 14H9V16H7V14ZM17 18H7V20H17V18ZM17 16H15V14H17V16ZM17 12H15V10H17V12ZM17 8H15V6H17V8ZM13 6H11V8H13V6ZM13 10H11V12H13V10ZM13 14H11V16H13V14Z" />
-              </svg>
-            </motion.div>
-            <span className="text-2xl font-black tracking-tight text-gray-950">
-              Hotel<span className="text-[#e02424]">Pro</span>
-            </span>
-          </Link>
-
-          {/* Desktop Nav Links */}
-          <nav className="hidden lg:flex items-center gap-8 text-sm font-semibold text-gray-600">
-            <a href="#product" className="hover:text-[#e02424] transition-colors relative py-1 group">
-              Product
-              <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#e02424] group-hover:w-full transition-all duration-200" />
-            </a>
-            <a href="#features" className="hover:text-[#e02424] transition-colors relative py-1 group">
-              Features
-              <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#e02424] group-hover:w-full transition-all duration-200" />
-            </a>
-            <a href="#solutions" className="hover:text-[#e02424] transition-colors relative py-1 group">
-              Solutions
-              <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#e02424] group-hover:w-full transition-all duration-200" />
-            </a>
-            <a href="#pricing" className="hover:text-[#e02424] transition-colors relative py-1 group">
-              Pricing
-              <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#e02424] group-hover:w-full transition-all duration-200" />
-            </a>
-            <div className="relative group cursor-pointer flex items-center gap-1 hover:text-[#e02424] transition-colors py-1">
-              <span>Resources</span>
-              <FiChevronDown size={14} className="group-hover:rotate-180 transition-transform duration-200" />
-            </div>
-          </nav>
-
-          {/* Right Action Buttons */}
-          <div className="hidden md:flex items-center gap-3 shrink-0">
-            {/* Admin Port Button with Pulse */}
-            <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-              <Link
-                href="/admin-dashboard"
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-gray-800 bg-gray-50 hover:bg-gray-100 border border-gray-200 transition shadow-2xs"
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Admin Port</span>
-              </Link>
-            </motion.div>
-
+    <MotionConfig reducedMotion="user">
+      <div className="hotelpro-landing min-h-screen bg-white text-[#151B2E] selection:bg-[#D71F2B] selection:text-white relative">
+        {/* ========================================================================= */}
+        {/* 1. FIXED TRANSPARENT-TO-SOLID TOP NAVBAR                                  */}
+        {/* ========================================================================= */}
+        <header
+          className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
+            scrolled
+              ? "bg-white/98 backdrop-blur-md shadow-[0_8px_30px_rgba(21,27,46,0.09)] border-b border-[#151B2E]/10"
+              : "bg-transparent border-b border-white/15"
+          }`}
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+            {/* Logo */}
             <Link
-              href="/user/login"
-              className="px-4 py-2 text-sm font-bold text-gray-700 hover:text-gray-950 transition"
+              href="/"
+              className={`flex items-center gap-3 group shrink-0 ${
+                scrolled ? "" : "focus-on-dark"
+              }`}
             >
-              Login
+              <motion.div
+                whileHover={{ rotate: 4, scale: 1.04 }}
+                whileTap={{ scale: 0.96 }}
+                className="w-10 h-10 rounded-lg bg-[#D71F2B] flex items-center justify-center text-white shadow-md shadow-black/20"
+              >
+                <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M19 2H5C3.89543 2 3 2.89543 3 4V20C3 21.1046 3.89543 22 5 22H19C20.1046 22 21 21.1046 21 20V4C21 2.89543 20.1046 2 19 2ZM7 6H9V8H7V6ZM7 10H9V12H7V10ZM7 14H9V16H7V14ZM17 18H7V20H17V18ZM17 16H15V14H17V16ZM17 12H15V10H17V12ZM17 8H15V6H17V8ZM13 6H11V8H13V6ZM13 10H11V12H13V10ZM13 14H11V16H13V14Z" />
+                </svg>
+              </motion.div>
+              <span
+                className={`font-display text-2xl font-bold tracking-tight transition-colors duration-300 ${
+                  scrolled ? "text-[#151B2E]" : "text-white"
+                }`}
+              >
+                Raze
+                <span className={scrolled ? "text-[#D71F2B]" : "text-[#FF5A65]"}>
+                  Host
+                </span>
+              </span>
             </Link>
 
-            <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-              <Link
+            {/* Desktop Nav Links */}
+            <nav
+              aria-label="Primary navigation"
+              className={`hidden lg:flex items-center gap-9 text-[15px] font-semibold transition-colors duration-300 ${
+                scrolled ? "text-[#151B2E]" : "text-white/95"
+              }`}
+            >
+              {[
+                { label: "Product", href: "#product" },
+                { label: "Features", href: "#features" },
+                { label: "Solutions", href: "#solutions" },
+                { label: "Pricing", href: "#pricing" },
+              ].map((navItem) => (
+                <a
+                  key={navItem.label}
+                  href={navItem.href}
+                  className={`relative py-1.5 group transition-colors duration-200 ${
+                    scrolled
+                      ? "hover:text-[#D71F2B]"
+                      : "focus-on-dark hover:text-white"
+                  }`}
+                >
+                  {navItem.label}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-0 transition-transform duration-250 ease-out group-hover:scale-x-100 ${
+                      scrolled ? "bg-[#D71F2B]" : "bg-[#B98A3E]"
+                    }`}
+                  />
+                </a>
+              ))}
+
+              {/* Resources Dropdown */}
+              <div className="relative group py-1.5">
+                <button
+                  type="button"
+                  aria-haspopup="true"
+                  className={`flex items-center gap-1.5 cursor-pointer transition-colors duration-200 ${
+                    scrolled
+                      ? "hover:text-[#D71F2B]"
+                      : "focus-on-dark hover:text-white"
+                  }`}
+                >
+                  <span>Resources</span>
+                  <FiChevronDown
+                    size={15}
+                    aria-hidden="true"
+                    className="transition-transform duration-200 group-hover:rotate-180 group-focus-within:rotate-180"
+                  />
+                </button>
+                <span
+                  aria-hidden="true"
+                  className={`absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-0 transition-transform duration-250 ease-out group-hover:scale-x-100 group-focus-within:scale-x-100 ${
+                    scrolled ? "bg-[#D71F2B]" : "bg-[#B98A3E]"
+                  }`}
+                />
+
+                {/* Accessible hover/focus dropdown panel */}
+                <div className="invisible opacity-0 translate-y-2 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-200 absolute left-0 top-full pt-3 w-52">
+                  <div className="rounded-xl bg-white text-[#151B2E] border border-[#151B2E]/12 shadow-2xl shadow-[#151B2E]/15 p-2">
+                    {[
+                      { label: "Blog", href: "#" },
+                      { label: "Help Center", href: "#" },
+                      { label: "Documentation", href: "#" },
+                      { label: "Community", href: "#" },
+                    ].map((res) => (
+                      <a
+                        key={res.label}
+                        href={res.href}
+                        className="block rounded-lg px-3.5 py-2.5 text-[15px] font-semibold text-[#151B2E] hover:bg-[#F3F5F8] hover:text-[#D71F2B] transition-colors"
+                      >
+                        {res.label}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </nav>
+
+            {/* Right Action Buttons */}
+            <div className="hidden md:flex items-center gap-3 shrink-0">
+              {/* Admin Port Button with Pulse */}
+              {/* <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+                <Link
+                  href="/admin-dashboard"
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold border transition-all duration-200 ${
+                    scrolled
+                      ? "text-[#151B2E] bg-[#F3F5F8] hover:bg-[#E7EBF1] border-[#151B2E]/15"
+                      : "focus-on-dark text-white bg-white/10 hover:bg-white/20 border-white/30 backdrop-blur-md"
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>Admin Port</span>
+                </Link>
+              </motion.div> */}
+
+              {/* <Link
                 href="/user/login"
-                className="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#e02424] hover:bg-[#c81e1e] transition shadow-md shadow-red-500/25 block"
+                className={`px-4 py-2.5 text-[15px] font-bold transition-colors duration-200 ${
+                  scrolled
+                    ? "text-[#151B2E] hover:text-[#D71F2B]"
+                    : "focus-on-dark text-white hover:text-white/80"
+                }`}
               >
-                Get Started
-              </Link>
-            </motion.div>
+                Login
+              </Link> */}
+
+              <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+                <Link
+                  href="/user/login"
+                  className={`px-5 py-2.5 rounded-lg text-[15px] font-bold text-white bg-[#D71F2B] hover:bg-[#B81722] transition-colors duration-200 shadow-md shadow-black/15 block ${
+                    scrolled ? "" : "focus-on-dark"
+                  }`}
+                >
+                  Login
+                </Link>
+              </motion.div>
+            </div>
+
+            {/* Mobile Hamburger Button */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className={`lg:hidden p-2.5 rounded-lg transition-colors cursor-pointer ${
+                scrolled
+                  ? "text-[#151B2E] hover:bg-[#F3F5F8]"
+                  : "focus-on-dark text-white hover:bg-white/15"
+              }`}
+              aria-label="Toggle menu"
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <FiX size={24} /> : <FiMenu size={24} />}
+            </button>
           </div>
+        </header>
 
-          {/* Mobile Hamburger Button */}
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-2 rounded-xl text-gray-700 hover:bg-gray-100 transition"
-            aria-label="Toggle menu"
-          >
-            {mobileMenuOpen ? <FiX size={24} /> : <FiMenu size={24} />}
-          </button>
-        </div>
-
-        {/* Mobile Navigation Drawer with AnimatePresence */}
+        {/* Full-Screen Mobile Menu Drawer */}
         <AnimatePresence>
           {mobileMenuOpen && (
             <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.2 }}
-              className="md:hidden bg-white border-b border-gray-200 px-6 py-5 shadow-2xl overflow-hidden"
+              initial={{ opacity: 0, x: "100%" }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: "100%" }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="fixed inset-0 z-50 lg:hidden bg-[#151B2E] text-white flex flex-col overflow-y-auto"
             >
-              <div className="flex flex-col gap-4 text-base font-semibold text-gray-700">
-                <a href="#product" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#e02424]">
-                  Product
-                </a>
-                <a href="#features" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#e02424]">
-                  Features
-                </a>
-                <a href="#solutions" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#e02424]">
-                  Solutions
-                </a>
-                <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#e02424]">
-                  Pricing
-                </a>
-                <hr className="border-gray-100 my-1" />
+              {/* Mobile Menu Top Bar */}
+              <div className="flex items-center justify-between px-5 h-20 border-b border-white/15 shrink-0">
                 <Link
-                  href="/admin-dashboard"
+                  href="/"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center justify-between py-2.5 px-3 rounded-xl bg-gray-50 text-xs font-bold text-gray-800 border border-gray-200"
+                  className="focus-on-dark flex items-center gap-3"
                 >
-                  <span>Admin Port</span>
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <div className="w-10 h-10 rounded-lg bg-[#D71F2B] flex items-center justify-center text-white">
+                    <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M19 2H5C3.89543 2 3 2.89543 3 4V20C3 21.1046 3.89543 22 5 22H19C20.1046 22 21 21.1046 21 20V4C21 2.89543 20.1046 2 19 2ZM7 6H9V8H7V6ZM7 10H9V12H7V10ZM7 14H9V16H7V14ZM17 18H7V20H17V18ZM17 16H15V14H17V16ZM17 12H15V10H17V12ZM17 8H15V6H17V8ZM13 6H11V8H13V6ZM13 10H11V12H13V10ZM13 14H11V16H13V14Z" />
+                    </svg>
+                  </div>
+                  <span className="font-display text-2xl font-bold text-white">
+                    Raze<span className="text-[#FF5A65]">Host</span>
+                  </span>
                 </Link>
-                <div className="flex items-center gap-3 pt-2">
+
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close menu"
+                  className="focus-on-dark p-2.5 rounded-lg text-white hover:bg-white/10 transition cursor-pointer"
+                >
+                  <FiX size={26} />
+                </button>
+              </div>
+
+              {/* Mobile Menu Links */}
+              <div className="flex-1 flex flex-col justify-between px-6 py-8">
+                <div className="space-y-1">
+                  {[
+                    { label: "Product", href: "#product" },
+                    { label: "Features", href: "#features" },
+                    { label: "Solutions", href: "#solutions" },
+                    { label: "Pricing", href: "#pricing" },
+                  ].map((item) => (
+                    <a
+                      key={item.label}
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="focus-on-dark block py-4 border-b border-white/10 font-display text-2xl font-bold text-white hover:text-[#E6C280] transition-colors"
+                    >
+                      {item.label}
+                    </a>
+                  ))}
+
+                  <div className="pt-5 pb-2">
+                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#E6C280] mb-3">
+                      Resources
+                    </p>
+                    <div className="grid grid-cols-2 gap-3 text-base font-semibold text-white/85">
+                      <a href="#" onClick={() => setMobileMenuOpen(false)} className="focus-on-dark py-1.5 hover:text-white">
+                        Blog
+                      </a>
+                      <a href="#" onClick={() => setMobileMenuOpen(false)} className="focus-on-dark py-1.5 hover:text-white">
+                        Help Center
+                      </a>
+                      <a href="#" onClick={() => setMobileMenuOpen(false)} className="focus-on-dark py-1.5 hover:text-white">
+                        Documentation
+                      </a>
+                      <a href="#" onClick={() => setMobileMenuOpen(false)} className="focus-on-dark py-1.5 hover:text-white">
+                        Community
+                      </a>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Mobile Menu Bottom Actions */}
+                <div className="space-y-3 pt-8 border-t border-white/15">
                   <Link
-                    href="/user/login"
+                    href="/admin-dashboard"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="flex-1 py-2.5 text-center text-sm font-bold border border-gray-300 rounded-xl text-gray-800"
+                    className="focus-on-dark flex items-center justify-between py-3.5 px-4 rounded-lg bg-white/10 text-base font-bold text-white border border-white/20"
                   >
-                    Login
+                    <span>Admin Port</span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                   </Link>
-                  <Link
-                    href="/user/login"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex-1 py-2.5 text-center text-sm font-bold bg-[#e02424] text-white rounded-xl shadow-md"
-                  >
-                    Get Started
-                  </Link>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Link
+                      href="/user/login"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="focus-on-dark py-3.5 text-center text-base font-bold border border-white/30 rounded-lg text-white hover:bg-white/10 transition"
+                    >
+                      Login
+                    </Link>
+                    <Link
+                      href="/user/login"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="focus-on-dark py-3.5 text-center text-base font-bold bg-[#D71F2B] hover:bg-[#B81722] text-white rounded-lg transition"
+                    >
+                      Get Started
+                    </Link>
+                  </div>
                 </div>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
-      </header>
 
-      {/* ========================================================================= */}
-      {/* 2. HERO SECTION WITH ENHANCED ANIMATIONS                                  */}
-      {/* ========================================================================= */}
-      <section id="product" className="relative pt-12 pb-20 bg-gradient-to-b from-white via-red-50/15 to-white">
-      <HotelSlider/>
-      </section>
+        {/* ========================================================================= */}
+        {/* 2. FULL-SCREEN EDGE-TO-EDGE HERO SECTION                                  */}
+        {/* ========================================================================= */}
+        <section id="product" className="relative w-full">
+          <HotelSlider />
+        </section>
 
-      {/* ========================================================================= */}
-      {/* 3. TRUSTED BY CLIENT HOTEL LOGOS (INFINITE MARQUEE)                       */}
-      {/* ========================================================================= */}
-      <section className="py-12 border-y border-gray-100 bg-white overflow-hidden relative">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center mb-8">
-          <p className="text-[11px] sm:text-xs font-black tracking-[0.25em] text-gray-400 uppercase">
-            TRUSTED BY LEADING LUXURY HOTELS, RESORTS & RESTAURANT CHAINS
-          </p>
-        </div>
-
-        {/* Marquee Container with smooth left and right gradient edge masks */}
-        <div className="relative w-full overflow-hidden">
-          {/* Left Gradient Edge Mask */}
-          <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-16 sm:w-36 z-10 bg-gradient-to-r from-white via-white/80 to-transparent" />
-          
-          {/* Right Gradient Edge Mask */}
-          <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-16 sm:w-36 z-10 bg-gradient-to-l from-white via-white/80 to-transparent" />
-
-          {/* Infinite Marquee Track (Double duplicate to ensure seamless looping) */}
-          <div className="animate-marquee flex items-center gap-6 sm:gap-10 py-2">
-            {[...partnerLogos, ...partnerLogos].map((logo, index) => (
-              <div
-                key={`${logo.name}-${index}`}
-                className="group shrink-0 h-18 sm:h-22 w-44 sm:w-56 px-5 py-3 rounded-2xl bg-gray-50/70 hover:bg-white border border-gray-150 hover:border-gray-300 shadow-2xs hover:shadow-lg transition-all duration-300 flex items-center justify-center cursor-pointer"
-              >
-                <img
-                  src={logo.src}
-                  alt={logo.name}
-                  className="max-h-12 sm:max-h-14 max-w-[130px] sm:max-w-[160px] w-auto h-auto object-contain filter grayscale opacity-70 group-hover:grayscale-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-300"
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 4. STATS METRICS COUNTER ROW                                              */}
-      {/* ========================================================================= */}
-      <section className="py-14 bg-gray-50/50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-            {/* Stat 1 */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              whileHover={{ y: -6, boxShadow: "0 20px 25px -5px rgba(224, 36, 36, 0.08)" }}
-              transition={{ duration: 0.4 }}
-              className="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-xs flex items-center gap-4 transition"
-            >
-              <div className="w-12 h-12 rounded-xl bg-red-50 text-[#e02424] flex items-center justify-center text-2xl shrink-0">
-                <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24">
-                  <path d="M19 2H5C3.89543 2 3 2.89543 3 4V20C3 21.1046 3.89543 22 5 22H19C20.1046 22 21 21.1046 21 20V4C21 2.89543 20.1046 2 19 2ZM7 6H9V8H7V6ZM7 10H9V12H7V10ZM7 14H9V16H7V14ZM17 18H7V20H17V18ZM17 16H15V14H17V16ZM17 12H15V10H17V12ZM17 8H15V6H17V8ZM13 6H11V8H13V6ZM13 10H11V12H13V10ZM13 14H11V16H13V14Z" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">500+</h3>
-                <p className="text-xs font-semibold text-gray-500">Hotels & Resorts</p>
-              </div>
-            </motion.div>
-
-            {/* Stat 2 */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              whileHover={{ y: -6, boxShadow: "0 20px 25px -5px rgba(224, 36, 36, 0.08)" }}
-              transition={{ duration: 0.4, delay: 0.1 }}
-              className="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-xs flex items-center gap-4 transition"
-            >
-              <div className="w-12 h-12 rounded-xl bg-red-50 text-[#e02424] flex items-center justify-center text-2xl shrink-0">
-                <MdOutlineBed size={26} />
-              </div>
-              <div>
-                <h3 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">50,000+</h3>
-                <p className="text-xs font-semibold text-gray-500">Rooms Managed</p>
-              </div>
-            </motion.div>
-
-            {/* Stat 3 */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              whileHover={{ y: -6, boxShadow: "0 20px 25px -5px rgba(224, 36, 36, 0.08)" }}
-              transition={{ duration: 0.4, delay: 0.2 }}
-              className="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-xs flex items-center gap-4 transition"
-            >
-              <div className="w-12 h-12 rounded-xl bg-red-50 text-[#e02424] flex items-center justify-center text-2xl shrink-0">
-                <FiTrendingUp size={24} />
-              </div>
-              <div>
-                <h3 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">99.9%</h3>
-                <p className="text-xs font-semibold text-gray-500">Uptime Guarantee</p>
-              </div>
-            </motion.div>
-
-            {/* Stat 4 */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              whileHover={{ y: -6, boxShadow: "0 20px 25px -5px rgba(224, 36, 36, 0.08)" }}
-              transition={{ duration: 0.4, delay: 0.3 }}
-              className="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-xs flex items-center gap-4 transition"
-            >
-              <div className="w-12 h-12 rounded-xl bg-red-50 text-[#e02424] flex items-center justify-center text-2xl shrink-0">
-                <FiClock size={24} />
-              </div>
-              <div>
-                <h3 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">24/7</h3>
-                <p className="text-xs font-semibold text-gray-500">Customer Support</p>
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 5. WHY CHOOSE HOTELPRO SECTION (Split with Reception Image)              */}
-      {/* ========================================================================= */}
-      <section id="solutions" className="py-20 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col lg:flex-row items-center justify-between gap-12">
-            {/* Left Image with Floating Check-in Badge */}
-            <motion.div
-              initial={{ opacity: 0, x: -30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
-              className="w-full lg:w-1/2 relative"
-            >
-              <div className="relative rounded-3xl overflow-hidden shadow-2xl">
-                <img
-                  src="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80"
-                  alt="Hotel Reception Guest Check-in"
-                  className="w-full h-[400px] sm:h-[460px] object-cover hover:scale-102 transition duration-500"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
-
-                {/* Overlaid Floating Badge with continuous floating animation */}
-                <motion.div
-                  animate={{ y: [0, -6, 0] }}
-                  transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                  className="absolute bottom-3 left-3 right-3 sm:bottom-6 sm:left-6 sm:right-auto sm:max-w-xs bg-white/95 backdrop-blur-md p-3.5 sm:p-4 rounded-2xl border border-white/80 shadow-2xl flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-red-50 text-[#e02424] flex items-center justify-center font-bold shrink-0">
-                      <FiCheck size={20} />
-                    </div>
-                    <div>
-                      <p className="text-xs font-extrabold text-gray-900">Smooth Check-ins</p>
-                      <p className="text-[11px] text-gray-500">Create memorable guest experiences</p>
-                    </div>
-                  </div>
-                  <div className="w-6 h-6 rounded-full bg-[#e02424] text-white flex items-center justify-center text-[10px] shrink-0">
-                    <FiCheck size={12} />
-                  </div>
-                </motion.div>
-              </div>
-            </motion.div>
-
-            {/* Right Copy & Features */}
-            <motion.div
-              initial={{ opacity: 0, x: 30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
-              className="w-full lg:w-1/2 space-y-6"
-            >
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-red-50 text-[#e02424] border border-red-200">
-                ✨ WHY CHOOSE HOTELPRO
-              </div>
-
-              <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-gray-950 leading-tight">
-                A Complete Solution <br />
-                for <span className="text-[#e02424]">Modern Hospitality</span>
-              </h2>
-
-              <p className="text-base text-gray-600 leading-relaxed">
-                From single properties to multi-branch hotel chains, HotelPro gives you all the tools you need to simplify operations and delight your guests.
+        {/* ========================================================================= */}
+        {/* 3. TRUSTED BY CLIENT HOTEL LOGOS (BOXLESS INFINITE MARQUEE)               */}
+        {/* ========================================================================= */}
+        <section className="py-16 lg:py-24 bg-white overflow-hidden relative">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center mb-12">
+            <div className="inline-flex items-center gap-4">
+              <span className="hidden sm:block h-px w-10 bg-[#B98A3E]/60" aria-hidden="true" />
+              <p className="text-xs sm:text-sm font-bold tracking-[0.22em] text-[#3A435C] uppercase">
+                TRUSTED BY LEADING LUXURY HOTELS, RESORTS &amp; RESTAURANT CHAINS
               </p>
-
-              {/* 2x2 Feature Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4">
-                {/* Feature 1 */}
-                <motion.div whileHover={{ y: -3 }} className="flex items-start gap-3.5 transition-transform">
-                  <div className="w-10 h-10 rounded-xl bg-red-50 text-[#e02424] flex items-center justify-center shrink-0">
-                    <FiLayers size={20} />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-extrabold text-gray-950">All-in-One Platform</h4>
-                    <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                      Rooms, reservations, POS, housekeeping, billing and more.
-                    </p>
-                  </div>
-                </motion.div>
-
-                {/* Feature 2 */}
-                <motion.div whileHover={{ y: -3 }} className="flex items-start gap-3.5 transition-transform">
-                  <div className="w-10 h-10 rounded-xl bg-red-50 text-[#e02424] flex items-center justify-center shrink-0">
-                    <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                      <path d="M19 2H5C3.89543 2 3 2.89543 3 4V20C3 21.1046 3.89543 22 5 22H19C20.1046 22 21 21.1046 21 20V4C21 2.89543 20.1046 2 19 2ZM7 6H9V8H7V6ZM7 10H9V12H7V10ZM7 14H9V16H7V14ZM17 18H7V20H17V18ZM17 16H15V14H17V16ZM17 12H15V10H17V12ZM17 8H15V6H17V8ZM13 6H11V8H13V6ZM13 10H11V12H13V10ZM13 14H11V16H13V14Z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-extrabold text-gray-950">Multi-Property Support</h4>
-                    <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                      Manage multiple branches from a single dashboard.
-                    </p>
-                  </div>
-                </motion.div>
-
-                {/* Feature 3 */}
-                <motion.div whileHover={{ y: -3 }} className="flex items-start gap-3.5 transition-transform">
-                  <div className="w-10 h-10 rounded-xl bg-red-50 text-[#e02424] flex items-center justify-center shrink-0">
-                    <FiShield size={20} />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-extrabold text-gray-950">Secure & Reliable</h4>
-                    <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                      Your data, always protected with enterprise-grade security.
-                    </p>
-                  </div>
-                </motion.div>
-
-                {/* Feature 4 */}
-                <motion.div whileHover={{ y: -3 }} className="flex items-start gap-3.5 transition-transform">
-                  <div className="w-10 h-10 rounded-xl bg-red-50 text-[#e02424] flex items-center justify-center shrink-0">
-                    <MdOutlineBed size={22} />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-extrabold text-gray-950">Built for All Hotels</h4>
-                    <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                      Ideal for hotels, resorts, serviced apartments and restaurant chains.
-                    </p>
-                  </div>
-                </motion.div>
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 6. "EVERYTHING YOU NEED IN ONE PLATFORM" (8 MODULES GRID)                 */}
-      {/* ========================================================================= */}
-      <section id="features" className="py-20 bg-gray-50/60 border-t border-gray-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-red-50 text-[#e02424] border border-red-200 mb-3">
-            ⚡ POWERFUL FEATURES
+              <span className="hidden sm:block h-px w-10 bg-[#B98A3E]/60" aria-hidden="true" />
+            </div>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-gray-950 max-w-2xl mx-auto">
-            Everything You Need in One Platform
-          </h2>
+          {/* Marquee Container with smooth left and right edge masks */}
+          <div className="relative w-full overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-0 bottom-0 w-16 sm:w-36 z-10 bg-gradient-to-r from-white via-white/85 to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute right-0 top-0 bottom-0 w-16 sm:w-36 z-10 bg-gradient-to-l from-white via-white/85 to-transparent"
+            />
 
-          <p className="text-sm sm:text-base text-gray-600 max-w-2xl mx-auto mt-2 mb-12">
-            Powerful modules designed to streamline your operations and deliver exceptional guest experiences.
-          </p>
+            {/* Boxless Logos: Larger, clearly visible, grey turning to color on hover, pauses on hover */}
+            <div className="animate-marquee flex items-center gap-12 sm:gap-20 py-4">
+              {[...partnerLogos, ...partnerLogos].map((logo, index) => (
+                <div
+                  key={`${logo.name}-${index}`}
+                  className="group shrink-0 px-3 flex items-center justify-center cursor-pointer"
+                >
+                  <img
+                    src={logo.src}
+                    alt={logo.name}
+                    className="h-14 sm:h-16 lg:h-20 max-w-[175px] sm:max-w-[210px] w-auto object-contain mix-blend-multiply filter grayscale opacity-75 group-hover:grayscale-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-300"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
 
-          {/* 8 Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-left">
-            {[
-              { title: "Front Desk & Reservations", desc: "Manage online & walk-in bookings with real-time availability.", icon: <FiCalendar size={22} /> },
-              { title: "Room & Housekeeping", desc: "Room allocation, cleaning status and maintenance tracking.", icon: <MdOutlineCleaningServices size={24} /> },
-              { title: "POS & Restaurant", desc: "KOT, menu management, table orders and billing.", icon: <MdOutlineTableRestaurant size={24} /> },
-              { title: "Billing & Payments", desc: "Generate invoices, multi-payment methods and GST support.", icon: <FiDollarSign size={22} /> },
-              { title: "Guest Management", desc: "Track guest history, preferences and feedback.", icon: <FiUsers size={22} /> },
-              { title: "Reports & Analytics", desc: "Real-time insights on revenue, occupancy and performance.", icon: <FiTrendingUp size={22} /> },
-              { title: "Staff Management", desc: "Role-based access, attendance and shift management.", icon: <FiShield size={22} /> },
-              {
-                title: "Multi-Branch Management",
-                desc: "Handle multiple properties from a single platform.",
-                icon: (
-                  <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+        {/* ========================================================================= */}
+        {/* 4. STATS METRICS BAND (WIDE WINE BAND WITH ONCE-ONLY COUNT-UP)            */}
+        {/* ========================================================================= */}
+        <section className="py-16 lg:py-24 bg-[#3B0D16] text-white border-y border-[#B98A3E]/30">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-[#B98A3E]/25">
+              {/* Stat 1 */}
+              <div className="py-7 lg:py-4 lg:px-8 first:lg:pl-0 flex items-center lg:flex-col lg:items-start gap-5">
+                <div className="w-12 h-12 rounded-lg bg-white/10 border border-[#B98A3E]/35 text-[#E6C280] flex items-center justify-center shrink-0">
+                  <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M19 2H5C3.89543 2 3 2.89543 3 4V20C3 21.1046 3.89543 22 5 22H19C20.1046 22 21 21.1046 21 20V4C21 2.89543 20.1046 2 19 2ZM7 6H9V8H7V6ZM7 10H9V12H7V10ZM7 14H9V16H7V14ZM17 18H7V20H17V18ZM17 16H15V14H17V16ZM17 12H15V10H17V12ZM17 8H15V6H17V8ZM13 6H11V8H13V6ZM13 10H11V12H13V10ZM13 14H11V16H13V14Z" />
                   </svg>
-                ),
-              },
-            ].map((module, idx) => (
-              <motion.div
-                key={module.title}
-                initial={{ opacity: 0, y: 25 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.4, delay: idx * 0.06 }}
-                whileHover={{ y: -8, boxShadow: "0 25px 30px -5px rgba(0,0,0,0.08)" }}
-                className="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-xs transition duration-200 group flex flex-col justify-between cursor-pointer"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="w-12 h-12 rounded-xl bg-red-50 text-[#e02424] flex items-center justify-center text-xl group-hover:bg-[#e02424] group-hover:text-white transition duration-200">
-                      {module.icon}
-                    </div>
-                    <span className="text-gray-300 group-hover:text-[#e02424] group-hover:translate-x-1 transition-all duration-200 text-sm">
-                      ›
-                    </span>
-                  </div>
-                  <h3 className="text-base font-extrabold text-gray-950 mb-1.5">{module.title}</h3>
-                  <p className="text-xs text-gray-500 leading-relaxed">{module.desc}</p>
                 </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 7. "CREATE BETTER GUEST EXPERIENCES" SECTION                              */}
-      {/* ========================================================================= */}
-      <section className="py-20 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col lg:flex-row items-center justify-between gap-12">
-            {/* Left Copy */}
-            <motion.div
-              initial={{ opacity: 0, x: -30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
-              className="w-full lg:w-1/2 space-y-6"
-            >
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-red-50 text-[#e02424] border border-red-200">
-                ❤️ DELIGHT YOUR GUESTS
+                <div>
+                  <h3 className="font-display text-4xl sm:text-5xl font-bold text-white tracking-tight">
+                    <AnimatedStatNumber target={500} suffix="+" finalText="500+" />
+                  </h3>
+                  <p className="mt-1.5 text-base font-medium text-white/85">Hotels &amp; Resorts</p>
+                </div>
               </div>
 
-              <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-gray-950 leading-tight">
+              {/* Stat 2 */}
+              <div className="py-7 lg:py-4 lg:px-8 flex items-center lg:flex-col lg:items-start gap-5">
+                <div className="w-12 h-12 rounded-lg bg-white/10 border border-[#B98A3E]/35 text-[#E6C280] flex items-center justify-center shrink-0">
+                  <MdOutlineBed size={26} aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="font-display text-4xl sm:text-5xl font-bold text-white tracking-tight">
+                    <AnimatedStatNumber target={50000} suffix="+" finalText="50,000+" />
+                  </h3>
+                  <p className="mt-1.5 text-base font-medium text-white/85">Rooms Managed</p>
+                </div>
+              </div>
+
+              {/* Stat 3 */}
+              <div className="py-7 lg:py-4 lg:px-8 flex items-center lg:flex-col lg:items-start gap-5">
+                <div className="w-12 h-12 rounded-lg bg-white/10 border border-[#B98A3E]/35 text-[#E6C280] flex items-center justify-center shrink-0">
+                  <FiTrendingUp size={24} aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="font-display text-4xl sm:text-5xl font-bold text-white tracking-tight">
+                    <AnimatedStatNumber target={99.9} decimals={1} suffix="%" finalText="99.9%" />
+                  </h3>
+                  <p className="mt-1.5 text-base font-medium text-white/85">Uptime Guarantee</p>
+                </div>
+              </div>
+
+              {/* Stat 4 */}
+              <div className="py-7 lg:py-4 lg:px-8 last:lg:pr-0 flex items-center lg:flex-col lg:items-start gap-5">
+                <div className="w-12 h-12 rounded-lg bg-white/10 border border-[#B98A3E]/35 text-[#E6C280] flex items-center justify-center shrink-0">
+                  <FiClock size={24} aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="font-display text-4xl sm:text-5xl font-bold text-white tracking-tight">
+                    <AnimatedStatNumber target={24} suffix="/7" finalText="24/7" />
+                  </h3>
+                  <p className="mt-1.5 text-base font-medium text-white/85">Customer Support</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 5. WHY CHOOSE HOTELPRO (ARCHED IMAGE, KEY-CARD BADGE, DIVIDED LIST)       */}
+        {/* ========================================================================= */}
+        <section id="solutions" className="py-16 lg:py-28 bg-[#F3F5F8]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-12 lg:gap-16">
+              {/* Left Arched Image with Floating Key-Card Badge */}
+              <motion.div
+                initial={{ scale: 0.96 }}
+                whileInView={{ scale: 1 }}
+                viewport={{ once: true, amount: "some" }}
+                transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+                className="lg:col-span-5 relative mx-auto w-full max-w-md lg:max-w-none"
+              >
+                {/* Subtle architectural brass arch outline behind photo */}
+                <div
+                  aria-hidden="true"
+                  className="hidden sm:block absolute -inset-3 translate-x-2.5 translate-y-2.5 rounded-t-[999px] rounded-b-xl border border-[#B98A3E]/45 pointer-events-none"
+                />
+
+                <div className="relative rounded-t-[999px] rounded-b-xl overflow-hidden shadow-2xl shadow-[#151B2E]/15 bg-[#151B2E]">
+                  <img
+                    src="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80"
+                    alt="Hotel Reception Guest Check-in"
+                    className="w-full h-[440px] sm:h-[540px] object-cover transition-transform duration-700 hover:scale-[1.03]"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#151B2E]/50 via-transparent to-transparent" />
+                </div>
+
+                {/* Floating "Smooth Check-ins" Card in Signature Hotel Key-Card Shape */}
+                <motion.div
+                  initial={{ y: 18 }}
+                  whileInView={{ y: 0 }}
+                  viewport={{ once: true, amount: "some" }}
+                  transition={{ duration: 0.55, delay: 0.15, ease: "easeOut" }}
+                  className="relative sm:absolute -mt-10 sm:mt-0 mx-4 sm:mx-0 sm:bottom-8 sm:-right-6 lg:-right-8 z-10 sm:max-w-xs drop-shadow-[0_18px_32px_rgba(21,27,46,0.22)]"
+                >
+                  <div className="p-[1px] bg-[#B98A3E]/55 keycard-shape">
+                    <div className="keycard-shape bg-white p-5 flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-11 h-11 rounded-lg bg-[#D71F2B]/10 text-[#D71F2B] flex items-center justify-center shrink-0">
+                          <FiCheck size={22} aria-hidden="true" />
+                        </div>
+                        <div>
+                          <p className="font-display text-base font-bold text-[#151B2E]">
+                            Smooth Check-ins
+                          </p>
+                          <p className="text-sm text-[#3A435C] mt-0.5">
+                            Create memorable guest experiences
+                          </p>
+                        </div>
+                      </div>
+                      <div className="w-7 h-7 rounded-full bg-[#D71F2B] text-white flex items-center justify-center shrink-0">
+                        <FiCheck size={14} aria-hidden="true" />
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+              </motion.div>
+
+              {/* Right Copy & 2-Column Divided Editorial Benefits List */}
+              <div className="lg:col-span-7 space-y-6">
+                <div className="inline-flex items-center gap-2.5 text-sm font-bold uppercase tracking-[0.18em] text-[#B98A3E]">
+                  <span className="h-px w-8 bg-[#B98A3E]" aria-hidden="true" />
+                  <span>✨ WHY CHOOSE RAZEHOST</span>
+                </div>
+
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#151B2E] leading-[1.12]">
+                  A Complete Solution <br />
+                  for <span className="text-[#D71F2B]">Modern Hospitality</span>
+                </h2>
+
+                <p className="text-base sm:text-lg text-[#3A435C] leading-relaxed max-w-2xl">
+                  From single properties to multi-branch hotel chains, RazeHost gives you all the tools you need to simplify operations and delight your guests.
+                </p>
+
+                {/* Four Benefits as Clean Two-Column List with Dividers */}
+                <div className="pt-4 grid grid-cols-1 sm:grid-cols-2 border-t border-[#151B2E]/15">
+                  {[
+                    {
+                      title: "All-in-One Platform",
+                      desc: "Rooms, reservations, POS, housekeeping, billing and more.",
+                      icon: <FiLayers size={22} aria-hidden="true" />,
+                    },
+                    {
+                      title: "Multi-Property Support",
+                      desc: "Manage multiple branches from a single dashboard.",
+                      icon: (
+                        <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M19 2H5C3.89543 2 3 2.89543 3 4V20C3 21.1046 3.89543 22 5 22H19C20.1046 22 21 21.1046 21 20V4C21 2.89543 20.1046 2 19 2ZM7 6H9V8H7V6ZM7 10H9V12H7V10ZM7 14H9V16H7V14ZM17 18H7V20H17V18ZM17 16H15V14H17V16ZM17 12H15V10H17V12ZM17 8H15V6H17V8ZM13 6H11V8H13V6ZM13 10H11V12H13V10ZM13 14H11V16H13V14Z" />
+                        </svg>
+                      ),
+                    },
+                    {
+                      title: "Secure & Reliable",
+                      desc: "Your data, always protected with enterprise-grade security.",
+                      icon: <FiShield size={22} aria-hidden="true" />,
+                    },
+                    {
+                      title: "Built for All Hotels",
+                      desc: "Ideal for hotels, resorts, serviced apartments and restaurant chains.",
+                      icon: <MdOutlineBed size={24} aria-hidden="true" />,
+                    },
+                  ].map((benefit, index) => (
+                    <motion.div
+                      key={benefit.title}
+                      initial={{ y: 12 }}
+                      whileInView={{ y: 0 }}
+                      viewport={{ once: true, amount: "some" }}
+                      transition={{ duration: 0.4, delay: index * 0.08 }}
+                      className={`py-6 border-b border-[#151B2E]/15 flex items-start gap-4 ${
+                        index % 2 === 0
+                          ? "sm:pr-7"
+                          : "sm:pl-7 sm:border-l sm:border-[#151B2E]/15"
+                      }`}
+                    >
+                      <div className="w-11 h-11 rounded-lg bg-[#D71F2B]/10 text-[#D71F2B] flex items-center justify-center shrink-0 mt-0.5">
+                        {benefit.icon}
+                      </div>
+                      <div>
+                        <h4 className="font-display text-lg font-bold text-[#151B2E]">
+                          {benefit.title}
+                        </h4>
+                        <p className="text-base text-[#3A435C] mt-1.5 leading-relaxed">
+                          {benefit.desc}
+                        </p>
+                      </div>
+                    </motion.div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 6. FEATURES BENTO GRID (FRONT DESK & REPORTS LARGE, 6 SMALLER TILES)      */}
+        {/* ========================================================================= */}
+        <section id="features" className="py-16 lg:py-28 bg-white">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-14">
+              <div className="max-w-2xl">
+                <div className="inline-flex items-center gap-2.5 text-sm font-bold uppercase tracking-[0.18em] text-[#B98A3E] mb-4">
+                  <span className="h-px w-8 bg-[#B98A3E]" aria-hidden="true" />
+                  <span>⚡ POWERFUL FEATURES</span>
+                </div>
+
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#151B2E] leading-[1.12]">
+                  Everything You Need in One Platform
+                </h2>
+              </div>
+
+              <p className="text-base sm:text-lg text-[#3A435C] max-w-md leading-relaxed">
+                Powerful modules designed to streamline your operations and deliver exceptional guest experiences.
+              </p>
+            </div>
+
+            {/* 8 Modules Bento Grid (Exact Original Order: #1 Front Desk 2x2, #6 Reports 2x1, 6 smaller 1x1) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+              {[
+                {
+                  title: "Front Desk & Reservations",
+                  desc: "Manage online & walk-in bookings with real-time availability.",
+                  icon: <FiCalendar size={26} aria-hidden="true" />,
+                  variant: "hero-dark" as const,
+                },
+                {
+                  title: "Room & Housekeeping",
+                  desc: "Room allocation, cleaning status and maintenance tracking.",
+                  icon: <MdOutlineCleaningServices size={24} aria-hidden="true" />,
+                  variant: "compact" as const,
+                },
+                {
+                  title: "POS & Restaurant",
+                  desc: "KOT, menu management, table orders and billing.",
+                  icon: <MdOutlineTableRestaurant size={24} aria-hidden="true" />,
+                  variant: "compact" as const,
+                },
+                {
+                  title: "Billing & Payments",
+                  desc: "Generate invoices, multi-payment methods and GST support.",
+                  icon: <FiDollarSign size={24} aria-hidden="true" />,
+                  variant: "compact" as const,
+                },
+                {
+                  title: "Guest Management",
+                  desc: "Track guest history, preferences and feedback.",
+                  icon: <FiUsers size={24} aria-hidden="true" />,
+                  variant: "compact" as const,
+                },
+                {
+                  title: "Reports & Analytics",
+                  desc: "Real-time insights on revenue, occupancy and performance.",
+                  icon: <FiTrendingUp size={26} aria-hidden="true" />,
+                  variant: "wide-wine" as const,
+                },
+                {
+                  title: "Staff Management",
+                  desc: "Role-based access, attendance and shift management.",
+                  icon: <FiShield size={24} aria-hidden="true" />,
+                  variant: "compact" as const,
+                },
+                {
+                  title: "Multi-Branch Management",
+                  desc: "Handle multiple properties from a single platform.",
+                  icon: (
+                    <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M19 2H5C3.89543 2 3 2.89543 3 4V20C3 21.1046 3.89543 22 5 22H19C20.1046 22 21 21.1046 21 20V4C21 2.89543 20.1046 2 19 2ZM7 6H9V8H7V6ZM7 10H9V12H7V10ZM7 14H9V16H7V14ZM17 18H7V20H17V18ZM17 16H15V14H17V16ZM17 12H15V10H17V12ZM17 8H15V6H17V8ZM13 6H11V8H13V6ZM13 10H11V12H13V10ZM13 14H11V16H13V14Z" />
+                    </svg>
+                  ),
+                  variant: "compact" as const,
+                },
+              ].map((module, idx) => {
+                if (module.variant === "hero-dark") {
+                  return (
+                    <motion.div
+                      key={module.title}
+                      initial={{ scale: 0.97 }}
+                      whileInView={{ scale: 1 }}
+                      viewport={{ once: true, amount: "some" }}
+                      transition={{ duration: 0.45 }}
+                      className="md:col-span-2 lg:col-span-2 lg:row-span-2 group relative rounded-2xl bg-[#151B2E] text-white p-8 sm:p-10 flex flex-col justify-between overflow-hidden border border-[#151B2E] shadow-xl shadow-[#151B2E]/15 min-h-[360px]"
+                    >
+                      {/* Full-bleed luxury reception photography */}
+                      <img
+                        src="/images/feature-frontdesk.jpg"
+                        alt="Luxury hotel front desk reception counter"
+                        className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+                      />
+                      {/* Layered ink scrim keeping marble & brass desk visible while guaranteeing text contrast */}
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-gradient-to-t from-[#151B2E] via-[#151B2E]/70 to-[#151B2E]/35"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-gradient-to-r from-[#151B2E]/75 via-transparent to-transparent"
+                      />
+
+                      <div className="relative z-10 flex items-center justify-between gap-4">
+                        <div className="w-14 h-14 rounded-xl bg-[#D71F2B] text-white flex items-center justify-center shadow-lg shadow-black/30 transition-transform duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6">
+                          {module.icon}
+                        </div>
+                        <span className="font-display text-sm font-bold tracking-[0.2em] text-[#E6C280] bg-[#151B2E]/65 backdrop-blur-sm px-3 py-1 rounded-md border border-[#B98A3E]/35">
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
+                      </div>
+
+                      <div className="relative z-10 mt-14 lg:mt-24 max-w-md">
+                        <h3 className="font-display text-2xl sm:text-3xl font-bold text-white leading-snug drop-shadow-xs">
+                          {module.title}
+                        </h3>
+                        <p className="mt-3 text-base sm:text-lg text-white/90 leading-relaxed">
+                          {module.desc}
+                        </p>
+                      </div>
+                    </motion.div>
+                  );
+                }
+
+                if (module.variant === "wide-wine") {
+                  return (
+                    <motion.div
+                      key={module.title}
+                      initial={{ scale: 0.97 }}
+                      whileInView={{ scale: 1 }}
+                      viewport={{ once: true, amount: "some" }}
+                      transition={{ duration: 0.45, delay: 0.08 }}
+                      className="md:col-span-2 lg:col-span-2 group relative rounded-2xl bg-[#3B0D16] text-white p-8 flex flex-col justify-between overflow-hidden border border-[#B98A3E]/35 shadow-xl shadow-[#3B0D16]/15 min-h-[240px]"
+                    >
+                      {/* Full-bleed executive hospitality analytics photography */}
+                      <img
+                        src="/images/feature-analytics.jpg"
+                        alt="Hospitality executive analytics desk"
+                        className="absolute inset-0 h-full w-full object-cover object-right transition-transform duration-700 ease-out group-hover:scale-105"
+                      />
+                      {/* Directional wine scrim: opaque on left for crisp white text, open on right for brass lamp & analytics laptop */}
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-gradient-to-r from-[#3B0D16] via-[#3B0D16]/85 to-[#3B0D16]/25"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#2A0810]/80 to-transparent"
+                      />
+
+                      <div className="relative z-10 flex items-center justify-between gap-4 mb-6">
+                        <div className="w-13 h-13 rounded-xl bg-[#2A0810]/80 backdrop-blur-sm border border-[#B98A3E]/45 text-[#E6C280] flex items-center justify-center transition-transform duration-300 ease-out group-hover:scale-110 group-hover:rotate-6 group-hover:bg-[#D71F2B] group-hover:text-white group-hover:border-[#D71F2B]">
+                          {module.icon}
+                        </div>
+                        <span className="font-display text-sm font-bold tracking-[0.2em] text-[#E6C280] bg-[#2A0810]/70 backdrop-blur-sm px-3 py-1 rounded-md border border-[#B98A3E]/35">
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
+                      </div>
+
+                      <div className="relative z-10 max-w-sm">
+                        <h3 className="font-display text-2xl font-bold text-white drop-shadow-xs">
+                          {module.title}
+                        </h3>
+                        <p className="mt-2.5 text-base text-white/90 leading-relaxed">
+                          {module.desc}
+                        </p>
+                      </div>
+                    </motion.div>
+                  );
+                }
+
+                return (
+                  <motion.div
+                    key={module.title}
+                    initial={{ scale: 0.97 }}
+                    whileInView={{ scale: 1 }}
+                    viewport={{ once: true, amount: "some" }}
+                    transition={{ duration: 0.4, delay: (idx % 4) * 0.05 }}
+                    className="group rounded-2xl bg-[#F3F5F8] hover:bg-white p-7 border border-[#151B2E]/10 hover:border-[#D71F2B]/40 hover:shadow-xl hover:shadow-[#151B2E]/8 transition-all duration-300 flex flex-col justify-between"
+                  >
+                    <div className="flex items-center justify-between mb-6">
+                      <div className="w-12 h-12 rounded-xl bg-white group-hover:bg-[#D71F2B] text-[#D71F2B] group-hover:text-white border border-[#151B2E]/8 group-hover:border-[#D71F2B] flex items-center justify-center transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6">
+                        {module.icon}
+                      </div>
+                      <span className="text-xs font-bold tracking-[0.18em] text-[#3A435C]/70 group-hover:text-[#D71F2B] transition-colors">
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                    </div>
+
+                    <div>
+                      <h3 className="font-display text-xl font-bold text-[#151B2E] mb-2">
+                        {module.title}
+                      </h3>
+                      <p className="text-base text-[#3A435C] leading-relaxed">
+                        {module.desc}
+                      </p>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 7. GUEST EXPERIENCES (EDGE-REACHING PHOTO, OVERLAPPING KEY-CARD REVIEW)   */}
+        {/* ========================================================================= */}
+        <section className="py-16 lg:py-28 bg-[#F3F5F8] overflow-x-clip">
+          <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-12 lg:gap-0">
+            {/* Left Copy & Sequential Checklist */}
+            <div className="lg:col-span-5 px-4 sm:px-6 lg:pl-[max(2rem,calc((100vw-80rem)/2+2rem))] lg:pr-12 space-y-6">
+              <div className="inline-flex items-center gap-2.5 text-sm font-bold uppercase tracking-[0.18em] text-[#B98A3E]">
+                <span className="h-px w-8 bg-[#B98A3E]" aria-hidden="true" />
+                <span>❤️ DELIGHT YOUR GUESTS</span>
+              </div>
+
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#151B2E] leading-[1.12]">
                 Create Better <br />
-                <span className="text-[#e02424]">Guest Experiences</span>
+                <span className="text-[#D71F2B]">Guest Experiences</span>
               </h2>
 
-              <p className="text-base text-gray-600 leading-relaxed">
+              <p className="text-base sm:text-lg text-[#3A435C] leading-relaxed">
                 Deliver seamless stays with faster check-ins, personalized service and efficient operations that keep your guests coming back.
               </p>
 
-              {/* Bullet Checklist */}
-              <div className="space-y-3.5 pt-2">
+              {/* Checklist Items Revealing One by One */}
+              <ul className="space-y-4 pt-3">
                 {[
                   "Faster check-in & check-out",
                   "Personalized guest profiles",
                   "Quick room service & dining orders",
                   "Seamless communication",
-                ].map((item) => (
-                  <div key={item} className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#e02424] text-white flex items-center justify-center text-xs shrink-0">
-                      <FiCheck size={12} />
-                    </div>
-                    <span className="text-sm font-bold text-gray-800">{item}</span>
-                  </div>
+                ].map((item, idx) => (
+                  <motion.li
+                    key={item}
+                    initial={{ x: -20 }}
+                    whileInView={{ x: 0 }}
+                    viewport={{ once: true, amount: "some" }}
+                    transition={{
+                      duration: 0.45,
+                      delay: idx * 0.12,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    className="flex items-center gap-3.5 pb-3.5 border-b border-[#151B2E]/10 last:border-b-0"
+                  >
+                    <motion.span
+                      initial={{ scale: 0.7 }}
+                      whileInView={{ scale: 1 }}
+                      viewport={{ once: true, amount: "some" }}
+                      transition={{ duration: 0.35, delay: idx * 0.12 + 0.08 }}
+                      className="w-6 h-6 rounded-full bg-[#D71F2B] text-white flex items-center justify-center shrink-0"
+                    >
+                      <FiCheck size={14} aria-hidden="true" />
+                    </motion.span>
+                    <span className="text-base font-bold text-[#151B2E]">{item}</span>
+                  </motion.li>
                 ))}
-              </div>
-            </motion.div>
+              </ul>
+            </div>
 
-            {/* Right Suite Room Photo with Floating Testimonial Card */}
-            <motion.div
-              initial={{ opacity: 0, x: 30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
-              className="w-full lg:w-1/2 relative"
-            >
-              <div className="relative rounded-3xl overflow-hidden shadow-2xl">
+            {/* Right Large Suite Photo Reaching the Screen Edge + Overlapping Key-Card Review */}
+            <div className="lg:col-span-7 relative lg:pl-10">
+              <motion.div
+                initial={{ x: 24 }}
+                whileInView={{ x: 0 }}
+                viewport={{ once: true, amount: "some" }}
+                transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                className="relative overflow-hidden lg:rounded-l-2xl shadow-2xl shadow-[#151B2E]/15"
+              >
                 <img
                   src="https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80"
                   alt="Luxury Hotel Room Suite"
-                  className="w-full h-[400px] sm:h-[460px] object-cover hover:scale-102 transition duration-500"
+                  className="w-full h-[380px] sm:h-[480px] lg:h-[560px] object-cover transition-transform duration-700 hover:scale-[1.03]"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#151B2E]/45 via-transparent to-transparent" />
+              </motion.div>
 
-                {/* Overlaid Testimonial Card with Continuous Float */}
-                <motion.div
-                  animate={{ y: [0, -6, 0] }}
-                  transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
-                  className="absolute bottom-3 left-3 right-3 sm:bottom-6 sm:left-auto sm:right-6 sm:max-w-md bg-white/95 backdrop-blur-md p-4 sm:p-5 rounded-2xl border border-white/80 shadow-2xl"
-                >
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-1 text-amber-400">
-                      {[...Array(5)].map((_, i) => (
-                        <FiStar key={i} size={14} className="fill-amber-400" />
-                      ))}
+              {/* Overlapping Review Card in Signature Hotel Key-Card Shape */}
+              <motion.div
+                initial={{ y: 20 }}
+                whileInView={{ y: 0 }}
+                viewport={{ once: true, amount: "some" }}
+                transition={{ duration: 0.55, delay: 0.15, ease: "easeOut" }}
+                className="relative lg:absolute -mt-12 lg:mt-0 mx-4 sm:mx-6 lg:mx-0 lg:bottom-10 lg:left-0 z-10 max-w-md drop-shadow-[0_20px_35px_rgba(21,27,46,0.22)]"
+              >
+                <div className="p-[1px] bg-[#B98A3E]/60 keycard-shape">
+                  <div className="keycard-shape bg-white p-6">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-1 text-[#B98A3E]" aria-label="5 out of 5 stars">
+                        {[...Array(5)].map((_, i) => (
+                          <FiStar key={i} size={16} className="fill-[#B98A3E]" aria-hidden="true" />
+                        ))}
+                      </div>
+                      <span className="text-[#D71F2B] text-base font-bold" aria-hidden="true">
+                        ›
+                      </span>
                     </div>
-                    <span className="text-[#e02424] text-xs font-bold">›</span>
+
+                    <p className="text-base font-semibold text-[#151B2E] italic leading-relaxed mb-4">
+                      &ldquo;Exceptional service and a beautiful stay. Highly recommended!&rdquo;
+                    </p>
+
+                    <div className="flex items-center gap-3 pt-3 border-t border-[#151B2E]/10">
+                      <div className="w-10 h-10 rounded-full bg-[#F3F5F8] overflow-hidden shrink-0 border border-[#B98A3E]/50">
+                        <img
+                          src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80"
+                          alt="Rahul Verma"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div>
+                        <p className="font-display text-base font-bold text-[#151B2E] leading-tight">
+                          Rahul Verma
+                        </p>
+                        <p className="text-sm text-[#3A435C]">Business Traveler</p>
+                      </div>
+                    </div>
                   </div>
-
-                  <p className="text-xs font-bold text-gray-800 italic leading-relaxed mb-3">
-                    &ldquo;Exceptional service and a beautiful stay. Highly recommended!&rdquo;
-                  </p>
-
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-gray-200 overflow-hidden shrink-0 border border-gray-300">
-                      <img
-                        src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80"
-                        alt="Rahul Verma"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div>
-                      <p className="text-xs font-extrabold text-gray-900 leading-none">Rahul Verma</p>
-                      <p className="text-[10px] text-gray-500 mt-0.5">Business Traveler</p>
-                    </div>
-                  </div>
-                </motion.div>
-              </div>
-            </motion.div>
+                </div>
+              </motion.div>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ========================================================================= */}
-      {/* 8. "POWERFUL RESTAURANT MANAGEMENT" SECTION                               */}
-      {/* ========================================================================= */}
-      <section className="py-20 bg-gray-50/60 border-t border-gray-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col lg:flex-row items-center justify-between gap-12">
-            {/* Left Restaurant Dining Hall with Live Kitchen Orders Card */}
-            <motion.div
-              initial={{ opacity: 0, x: -30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
-              className="w-full lg:w-1/2 relative order-2 lg:order-1"
-            >
-              <div className="relative rounded-3xl overflow-hidden shadow-2xl">
-                <img
-                  src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80"
-                  alt="Hotel Fine Dining Restaurant"
-                  className="w-full h-[400px] sm:h-[460px] object-cover hover:scale-102 transition duration-500"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
-
-                {/* Overlaid Floating Card: Live Kitchen Orders */}
-                <motion.div
-                  animate={{ y: [0, -6, 0] }}
-                  transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                  className="absolute bottom-3 left-3 right-3 sm:bottom-6 sm:left-6 sm:right-auto sm:max-w-sm bg-white/95 backdrop-blur-md p-3.5 sm:p-4 rounded-2xl border border-white/80 shadow-2xl flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-red-50 text-[#e02424] flex items-center justify-center shrink-0">
-                      <MdOutlineSoupKitchen size={22} />
-                    </div>
-                    <div>
-                      <p className="text-xs font-extrabold text-gray-900">Live Kitchen Orders</p>
-                      <p className="text-[11px] text-gray-500">Orders synced directly from POS to kitchen display.</p>
-                    </div>
+        {/* ========================================================================= */}
+        {/* 8. RESTAURANT & POS (DARK WINE SECTION + PULSING LIVE KITCHEN KEY-CARD)   */}
+        {/* ========================================================================= */}
+        <section className="py-16 lg:py-28 bg-[#3B0D16] text-white relative overflow-hidden">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-12 lg:gap-16">
+              {/* Left Fine Dining Photo + Floating "Live Kitchen Orders" Key-Card */}
+              <motion.div
+                initial={{ x: -20 }}
+                whileInView={{ x: 0 }}
+                viewport={{ once: true, amount: "some" }}
+                transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+                className="lg:col-span-6 relative order-2 lg:order-1"
+              >
+                <div className="relative p-2.5 border border-[#B98A3E]/35 rounded-2xl bg-[#2A0810]">
+                  <div className="relative rounded-xl overflow-hidden">
+                    <img
+                      src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80"
+                      alt="Hotel Fine Dining Restaurant"
+                      className="w-full h-[380px] sm:h-[460px] object-cover transition-transform duration-700 hover:scale-[1.03]"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#2A0810]/65 via-transparent to-transparent" />
                   </div>
-                  <div className="w-6 h-6 rounded-full bg-red-100 text-[#e02424] flex items-center justify-center text-xs shrink-0 font-bold">
-                    ›
+                </div>
+
+                {/* Floating Key-Card: Live Kitchen Orders with Soft Pulsing Live Dot */}
+                <motion.div
+                  initial={{ y: 18 }}
+                  whileInView={{ y: 0 }}
+                  viewport={{ once: true, amount: "some" }}
+                  transition={{ duration: 0.55, delay: 0.15 }}
+                  className="relative sm:absolute -mt-10 sm:mt-0 mx-4 sm:mx-0 sm:bottom-8 sm:left-8 sm:right-auto z-10 sm:max-w-sm drop-shadow-[0_20px_35px_rgba(0,0,0,0.45)]"
+                >
+                  <div className="p-[1px] bg-[#B98A3E]/70 keycard-shape">
+                    <div className="keycard-shape bg-white text-[#151B2E] p-5 flex items-center justify-between gap-4">
+                      <div className="flex items-start gap-3.5">
+                        <div className="w-11 h-11 rounded-lg bg-[#3B0D16] text-[#E6C280] flex items-center justify-center shrink-0">
+                          <MdOutlineSoupKitchen size={24} aria-hidden="true" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
+                              <span className="hp-live-ring absolute inline-flex h-full w-full rounded-full bg-emerald-500" />
+                              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
+                            </span>
+                            <p className="font-display text-base font-bold text-[#151B2E]">
+                              Live Kitchen Orders
+                            </p>
+                          </div>
+                          <p className="text-sm text-[#3A435C] mt-1 leading-snug">
+                            Orders synced directly from POS to kitchen display.
+                          </p>
+                        </div>
+                      </div>
+                      <div
+                        aria-hidden="true"
+                        className="w-7 h-7 rounded-full bg-[#D71F2B]/10 text-[#D71F2B] flex items-center justify-center text-base shrink-0 font-bold"
+                      >
+                        ›
+                      </div>
+                    </div>
                   </div>
                 </motion.div>
-              </div>
-            </motion.div>
+              </motion.div>
 
-            {/* Right Copy */}
-            <motion.div
-              initial={{ opacity: 0, x: 30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
-              className="w-full lg:w-1/2 space-y-6 order-1 lg:order-2"
-            >
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-red-50 text-[#e02424] border border-red-200">
-                🍽️ RESTAURANT & POS
+              {/* Right Copy */}
+              <div className="lg:col-span-6 space-y-6 order-1 lg:order-2">
+                <div className="inline-flex items-center gap-2.5 text-sm font-bold uppercase tracking-[0.18em] text-[#E6C280]">
+                  <span className="h-px w-8 bg-[#B98A3E]" aria-hidden="true" />
+                  <span>🍽️ RESTAURANT &amp; POS</span>
+                </div>
+
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white leading-[1.12]">
+                  Powerful <span className="text-[#E6C280]">Restaurant</span> <br />
+                  Management
+                </h2>
+
+                <p className="text-base sm:text-lg text-white/85 leading-relaxed">
+                  Manage your in-house restaurant with a modern POS system. From table orders to kitchen display, everything works together seamlessly.
+                </p>
+
+                {/* Checkpoints */}
+                <ul className="space-y-4 pt-2">
+                  {[
+                    "Table management & reservations",
+                    "Digital menu & KOT integration",
+                    "Real-time kitchen order display",
+                    "Multiple payment options",
+                  ].map((item) => (
+                    <li key={item} className="flex items-center gap-3.5">
+                      <span className="w-6 h-6 rounded-full bg-[#D71F2B] text-white flex items-center justify-center shrink-0">
+                        <FiCheck size={14} aria-hidden="true" />
+                      </span>
+                      <span className="text-base font-semibold text-white">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="pt-4">
+                  <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className="inline-block">
+                    <a
+                      href="#pricing"
+                      className="focus-on-dark inline-flex items-center gap-2.5 px-7 py-4 rounded-lg text-base font-bold text-[#151B2E] bg-white hover:bg-[#F3F5F8] transition-colors shadow-lg shadow-black/25"
+                    >
+                      <span>Explore Restaurant Features</span>
+                      <FiPlus size={18} aria-hidden="true" />
+                    </a>
+                  </motion.div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 9. PRICING SECTION (RAISED KEY-CARD PROFESSIONAL + ALIGNED ROWS/BUTTONS)  */}
+        {/* ========================================================================= */}
+        <section id="pricing" className="py-16 lg:py-32 bg-[#F3F5F8]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center max-w-2xl mx-auto mb-16">
+              <div className="inline-flex items-center gap-2.5 text-sm font-bold uppercase tracking-[0.18em] text-[#B98A3E] mb-4">
+                <span className="h-px w-8 bg-[#B98A3E]" aria-hidden="true" />
+                <span>💳 SIMPLE PRICING</span>
+                <span className="h-px w-8 bg-[#B98A3E]" aria-hidden="true" />
               </div>
 
-              <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-gray-950 leading-tight">
-                Powerful <span className="text-[#e02424]">Restaurant</span> <br />
-                Management
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#151B2E] leading-[1.12]">
+                Choose the Plan That Fits Your Hotel
               </h2>
 
-              <p className="text-base text-gray-600 leading-relaxed">
-                Manage your in-house restaurant with a modern POS system. From table orders to kitchen display, everything works together seamlessly.
+              <p className="text-base sm:text-lg text-[#3A435C] mt-4 leading-relaxed">
+                Transparent pricing with no hidden charges. Scale as you grow.
               </p>
+            </div>
 
-              {/* Checkpoints */}
-              <div className="space-y-3.5 pt-2">
-                {[
-                  "Table management & reservations",
-                  "Digital menu & KOT integration",
-                  "Real-time kitchen order display",
-                  "Multiple payment options",
-                ].map((item) => (
-                  <div key={item} className="flex items-center gap-3">
-                    <div className="w-5 h-5 rounded-full bg-[#e02424] text-white flex items-center justify-center text-xs shrink-0">
-                      <FiCheck size={12} />
-                    </div>
-                    <span className="text-sm font-bold text-gray-800">{item}</span>
+            {/* 3 Pricing Cards with Aligned Headers, Feature Rows, and Buttons */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch max-w-6xl mx-auto">
+              {/* Starter Plan */}
+              <motion.div
+                initial={{ y: 16 }}
+                whileInView={{ y: 0 }}
+                viewport={{ once: true, amount: "some" }}
+                transition={{ duration: 0.45 }}
+                className="bg-white rounded-2xl border border-[#151B2E]/12 shadow-sm flex flex-col overflow-hidden"
+              >
+                <div className="p-8 min-h-[248px] flex flex-col justify-between border-b border-[#151B2E]/10 bg-white">
+                  <div>
+                    <h3 className="font-display text-2xl font-bold text-[#151B2E]">Starter</h3>
+                    <p className="text-base text-[#3A435C] mt-1">Perfect for small hotels</p>
                   </div>
-                ))}
-              </div>
 
-              <div className="pt-2">
-                <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="inline-block">
-                  <a
-                    href="#pricing"
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold text-[#e02424] bg-white border border-red-200 hover:bg-red-50 transition shadow-2xs"
-                  >
-                    <span>Explore Restaurant Features</span>
-                    <FiPlus size={16} />
-                  </a>
-                </motion.div>
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 9. PRICING SECTION ("Choose the Plan That Fits Your Hotel")                */}
-      {/* ========================================================================= */}
-      <section id="pricing" className="py-20 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-red-50 text-[#e02424] border border-red-200 mb-3">
-            💳 SIMPLE PRICING
-          </div>
-
-          <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-gray-950 max-w-2xl mx-auto">
-            Choose the Plan That Fits Your Hotel
-          </h2>
-
-          <p className="text-sm sm:text-base text-gray-600 max-w-2xl mx-auto mt-2 mb-12">
-            Transparent pricing with no hidden charges. Scale as you grow.
-          </p>
-
-          {/* 3 Pricing Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch max-w-6xl mx-auto text-left">
-            {/* Starter Plan */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              whileHover={{ y: -8, boxShadow: "0 20px 25px -5px rgba(0,0,0,0.08)" }}
-              transition={{ duration: 0.5 }}
-              className="bg-white p-8 rounded-3xl border border-gray-200 shadow-sm flex flex-col justify-between transition"
-            >
-              <div>
-                <h3 className="text-xl font-black text-gray-950">Starter</h3>
-                <p className="text-xs text-gray-500 mt-1">Perfect for small hotels</p>
-
-                <div className="mt-6 mb-6">
-                  <span className="text-4xl font-black text-gray-950">₹2,999</span>
-                  <span className="text-gray-500 text-sm font-semibold ml-1">/month</span>
+                  <div className="pt-6 flex items-baseline gap-1.5">
+                    <span className="font-display text-4xl sm:text-[42px] font-bold text-[#151B2E] tabular-nums">
+                      <span className="rupee-glyph">₹</span>2,999
+                    </span>
+                    <span className="text-[#3A435C] text-base font-semibold">/month</span>
+                  </div>
                 </div>
 
-                <div className="space-y-3.5 border-t border-gray-100 pt-6">
-                  {[
-                    "Up to 50 rooms",
-                    "Core modules",
-                    "Basic reporting",
-                    "Email support",
-                  ].map((feat) => (
-                    <div key={feat} className="flex items-center gap-2.5 text-xs font-semibold text-gray-700">
-                      <FiCheck className="text-emerald-500 shrink-0" size={16} />
-                      <span>{feat}</span>
-                    </div>
-                  ))}
+                <div className="p-8 flex-1 flex flex-col justify-between">
+                  <ul className="divide-y divide-[#151B2E]/10">
+                    {[
+                      "Up to 50 rooms",
+                      "Core modules",
+                      "Basic reporting",
+                      "Email support",
+                    ].map((feat) => (
+                      <li
+                        key={feat}
+                        className="min-h-[48px] py-3 flex items-center gap-3 text-base font-medium text-[#151B2E]"
+                      >
+                        <FiCheck className="text-[#D71F2B] shrink-0" size={18} aria-hidden="true" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="pt-8 mt-auto">
+                    <Link
+                      href="/user/login"
+                      className="w-full block py-3.5 text-center text-base font-bold text-[#151B2E] bg-[#F3F5F8] hover:bg-[#151B2E] hover:text-white border border-[#151B2E]/20 rounded-lg transition-colors duration-200"
+                    >
+                      Get Started
+                    </Link>
+                  </div>
                 </div>
-              </div>
+              </motion.div>
 
-              <div className="pt-8">
-                <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}>
-                  <Link
-                    href="/user/login"
-                    className="w-full block py-3 text-center text-sm font-bold text-gray-800 bg-white hover:bg-gray-50 border border-gray-300 rounded-xl transition shadow-2xs"
-                  >
-                    Get Started
-                  </Link>
-                </motion.div>
-              </div>
-            </motion.div>
-
-            {/* Professional Plan (Highlighted) */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              whileHover={{ y: -10, boxShadow: "0 25px 35px -5px rgba(224, 36, 36, 0.2)" }}
-              transition={{ duration: 0.5, delay: 0.1 }}
-              className="bg-white p-8 rounded-3xl border-2 border-[#e02424] shadow-2xl relative flex flex-col justify-between md:-translate-y-2"
-            >
-              {/* Most Popular Badge */}
-              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-[#e02424] text-white shadow-md">
-                Most Popular
-              </div>
-
-              <div>
-                <h3 className="text-xl font-black text-gray-950">Professional</h3>
-                <p className="text-xs text-gray-500 mt-1">For growing hotels & resorts</p>
-
-                <div className="mt-6 mb-6">
-                  <span className="text-4xl font-black text-gray-950">₹5,999</span>
-                  <span className="text-gray-500 text-sm font-semibold ml-1">/month</span>
-                </div>
-
-                <div className="space-y-3.5 border-t border-gray-100 pt-6">
-                  {[
-                    "Up to 200 rooms",
-                    "All modules included",
-                    "Advanced analytics",
-                    "Multi-branch support",
-                    "Priority support",
-                  ].map((feat) => (
-                    <div key={feat} className="flex items-center gap-2.5 text-xs font-semibold text-gray-700">
-                      <FiCheck className="text-[#e02424] shrink-0" size={16} />
-                      <span>{feat}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="pt-8">
-                <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}>
-                  <Link
-                    href="/user/login"
-                    className="w-full block py-3.5 text-center text-sm font-bold text-white bg-[#e02424] hover:bg-[#c81e1e] rounded-xl transition shadow-lg shadow-red-500/30"
-                  >
-                    Get Started
-                  </Link>
-                </motion.div>
-              </div>
-            </motion.div>
-
-            {/* Enterprise Plan */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              whileHover={{ y: -8, boxShadow: "0 20px 25px -5px rgba(0,0,0,0.08)" }}
-              transition={{ duration: 0.5, delay: 0.2 }}
-              className="bg-white p-8 rounded-3xl border border-gray-200 shadow-sm flex flex-col justify-between transition"
-            >
-              <div>
-                <h3 className="text-xl font-black text-gray-950">Enterprise</h3>
-                <p className="text-xs text-gray-500 mt-1">For large chains & custom needs</p>
-
-                <div className="mt-6 mb-6">
-                  <span className="text-3xl font-black text-gray-950">Custom Pricing</span>
-                </div>
-
-                <div className="space-y-3.5 border-t border-gray-100 pt-6">
-                  {[
-                    "Unlimited rooms",
-                    "Custom integrations",
-                    "Dedicated account manager",
-                    "24/7 support",
-                    "SLA & on-premise options",
-                  ].map((feat) => (
-                    <div key={feat} className="flex items-center gap-2.5 text-xs font-semibold text-gray-700">
-                      <FiCheck className="text-emerald-500 shrink-0" size={16} />
-                      <span>{feat}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="pt-8">
-                <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}>
-                  <Link
-                    href="/user/login"
-                    className="w-full block py-3 text-center text-sm font-bold text-gray-800 bg-white hover:bg-gray-50 border border-gray-300 rounded-xl transition shadow-2xs"
-                  >
-                    Contact Sales
-                  </Link>
-                </motion.div>
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 10. PRE-FOOTER CALL TO ACTION BANNER                                      */}
-      {/* ========================================================================= */}
-      <section className="relative py-24 bg-gray-900 overflow-hidden">
-        {/* Background Resort Pool Image */}
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{
-            backgroundImage: `url('https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1600&q=80')`,
-          }}
-        />
-        <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px]" />
-
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-          className="relative max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-white space-y-6"
-        >
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
-            Join Hundreds of Hotels Already Growing with HotelPro
-          </h2>
-
-          <p className="text-base sm:text-lg text-gray-200 max-w-2xl mx-auto leading-relaxed">
-            Streamline your operations, increase revenue and deliver unforgettable guest experiences.
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
-            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-              <Link
-                href="/user/login"
-                className="inline-flex items-center gap-2 px-8 py-4 rounded-xl text-base font-bold text-white bg-[#e02424] hover:bg-[#c81e1e] transition shadow-2xl shadow-red-600/40"
+              {/* Professional Plan: Raised, Signature Hotel Key-Card Shape, Red Header, Most Popular Ribbon */}
+              <motion.div
+                initial={{ y: 24 }}
+                whileInView={{ y: 0 }}
+                viewport={{ once: true, amount: "some" }}
+                transition={{ duration: 0.5, delay: 0.08 }}
+                className="lg:-translate-y-4 drop-shadow-[0_24px_45px_rgba(59,13,22,0.18)] flex flex-col"
               >
-                <span>Start Free Demo</span>
-                <FiArrowRight size={18} />
-              </Link>
-            </motion.div>
+                <div className="p-[1.5px] bg-[#D71F2B] keycard-shape-lg flex-1 flex flex-col">
+                  <div className="keycard-shape-lg bg-white flex-1 flex flex-col overflow-hidden">
+                    {/* Red Header with Most Popular Ribbon */}
+                    <div className="relative bg-[#D71F2B] text-white p-8 min-h-[248px] flex flex-col justify-between">
+                      {/* Most Popular Ribbon */}
+                      <div className="inline-flex items-center gap-2 self-start bg-[#3B0D16] text-[#E6C280] px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.18em] mb-4 border-l-2 border-[#B98A3E]">
+                        <span>Most Popular</span>
+                      </div>
 
-            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-              <Link
-                href="/user/login"
-                className="inline-flex items-center justify-center px-8 py-4 rounded-xl text-base font-bold text-white bg-white/10 hover:bg-white hover:text-gray-900 border border-white/40 backdrop-blur-md transition"
-              >
-                Contact Sales
-              </Link>
-            </motion.div>
-          </div>
-        </motion.div>
-      </section>
+                      <div>
+                        <h3 className="font-display text-2xl font-bold text-white">
+                          Professional
+                        </h3>
+                        <p className="text-base text-white/90 mt-1">
+                          For growing hotels &amp; resorts
+                        </p>
+                      </div>
 
-      {/* ========================================================================= */}
-      {/* 11. FOOTER                                                                */}
-      {/* ========================================================================= */}
-      <footer className="bg-white border-t border-gray-200 pt-16 pb-12 text-sm text-gray-600">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-8 mb-12">
-            {/* Col 1: Brand & Social */}
-            <div className="col-span-2 space-y-4">
-              <Link href="/" className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#e02424] flex items-center justify-center text-white">
-                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                    <path d="M19 2H5C3.89543 2 3 2.89543 3 4V20C3 21.1046 3.89543 22 5 22H19C20.1046 22 21 21.1046 21 20V4C21 2.89543 20.1046 2 19 2ZM7 6H9V8H7V6ZM7 10H9V12H7V10ZM7 14H9V16H7V14ZM17 18H7V20H17V18ZM17 16H15V14H17V16ZM17 12H15V10H17V12ZM17 8H15V6H17V8ZM13 6H11V8H13V6ZM13 10H11V12H13V10ZM13 14H11V16H13V14Z" />
-                  </svg>
+                      <div className="pt-5 flex items-baseline gap-1.5">
+                        <span className="font-display text-4xl sm:text-[42px] font-bold text-white tabular-nums">
+                          <span className="rupee-glyph">₹</span>5,999
+                        </span>
+                        <span className="text-white/90 text-base font-semibold">/month</span>
+                      </div>
+                    </div>
+
+                    {/* Features & CTA */}
+                    <div className="p-8 flex-1 flex flex-col justify-between bg-white">
+                      <ul className="divide-y divide-[#151B2E]/10">
+                        {[
+                          "Up to 200 rooms",
+                          "All modules included",
+                          "Advanced analytics",
+                          "Multi-branch support",
+                          "Priority support",
+                        ].map((feat) => (
+                          <li
+                            key={feat}
+                            className="min-h-[48px] py-3 flex items-center gap-3 text-base font-semibold text-[#151B2E]"
+                          >
+                            <FiCheck className="text-[#D71F2B] shrink-0" size={18} aria-hidden="true" />
+                            <span>{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <div className="pt-8 mt-auto">
+                        <Link
+                          href="/user/login"
+                          className="w-full block py-3.5 text-center text-base font-bold text-white bg-[#D71F2B] hover:bg-[#B81722] rounded-lg transition-colors duration-200 shadow-lg shadow-[#D71F2B]/25"
+                        >
+                          Get Started
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <span className="text-xl font-black text-gray-950">
-                  Hotel<span className="text-[#e02424]">Pro</span>
-                </span>
-              </Link>
-              <p className="text-xs text-gray-500 max-w-sm leading-relaxed">
-                A complete hotel management solution for modern hospitality businesses.
-              </p>
+              </motion.div>
 
-              {/* Social Icons */}
-              <div className="flex items-center gap-3 pt-2">
-                <motion.a
-                  whileHover={{ y: -2 }}
-                  href="#"
-                  className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 flex items-center justify-center transition"
-                  aria-label="X (Twitter)"
+              {/* Enterprise Plan */}
+              <motion.div
+                initial={{ y: 16 }}
+                whileInView={{ y: 0 }}
+                viewport={{ once: true, amount: "some" }}
+                transition={{ duration: 0.45, delay: 0.14 }}
+                className="bg-white rounded-2xl border border-[#151B2E]/12 shadow-sm flex flex-col overflow-hidden"
+              >
+                <div className="p-8 min-h-[248px] flex flex-col justify-between border-b border-[#151B2E]/10 bg-white">
+                  <div>
+                    <h3 className="font-display text-2xl font-bold text-[#151B2E]">Enterprise</h3>
+                    <p className="text-base text-[#3A435C] mt-1">
+                      For large chains &amp; custom needs
+                    </p>
+                  </div>
+
+                  <div className="pt-6">
+                    <span className="font-display text-3xl sm:text-4xl font-bold text-[#151B2E]">
+                      Custom Pricing
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-8 flex-1 flex flex-col justify-between">
+                  <ul className="divide-y divide-[#151B2E]/10">
+                    {[
+                      "Unlimited rooms",
+                      "Custom integrations",
+                      "Dedicated account manager",
+                      "24/7 support",
+                      "SLA & on-premise options",
+                    ].map((feat) => (
+                      <li
+                        key={feat}
+                        className="min-h-[48px] py-3 flex items-center gap-3 text-base font-medium text-[#151B2E]"
+                      >
+                        <FiCheck className="text-[#D71F2B] shrink-0" size={18} aria-hidden="true" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="pt-8 mt-auto">
+                    <Link
+                      href="/user/login"
+                      className="w-full block py-3.5 text-center text-base font-bold text-[#151B2E] bg-[#F3F5F8] hover:bg-[#151B2E] hover:text-white border border-[#151B2E]/20 rounded-lg transition-colors duration-200"
+                    >
+                      Contact Sales
+                    </Link>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 10. FINAL CTA (FULL-WIDTH PHOTO WITH WINE OVERLAY & SLOW PARALLAX)        */}
+        {/* ========================================================================= */}
+        <ParallaxCtaBanner imageUrl="https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1600&q=80">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-white space-y-6">
+            <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-[1.12]">
+              Join Hundreds of Hotels Already Growing with RazeHost
+            </h2>
+
+            <p className="text-base sm:text-lg lg:text-xl text-white/90 max-w-2xl mx-auto leading-relaxed">
+              Streamline your operations, increase revenue and deliver unforgettable guest experiences.
+            </p>
+
+            <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
+              <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
+                <Link
+                  href="/user/login"
+                  className="focus-on-dark inline-flex items-center gap-2.5 px-8 py-4 rounded-lg text-base font-bold text-white bg-[#D71F2B] hover:bg-[#B81722] transition-colors shadow-2xl shadow-black/35"
                 >
-                  <FaXTwitter size={14} />
-                </motion.a>
-                <motion.a
-                  whileHover={{ y: -2 }}
-                  href="#"
-                  className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 flex items-center justify-center transition"
-                  aria-label="LinkedIn"
+                  <span>Start Free Demo</span>
+                  <FiArrowRight size={18} aria-hidden="true" />
+                </Link>
+              </motion.div>
+
+              <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
+                <Link
+                  href="/user/login"
+                  className="focus-on-dark inline-flex items-center justify-center px-8 py-4 rounded-lg text-base font-bold text-white bg-white/10 hover:bg-white hover:text-[#151B2E] border border-white/45 backdrop-blur-md transition-colors"
                 >
-                  <FaLinkedinIn size={14} />
-                </motion.a>
-                <motion.a
-                  whileHover={{ y: -2 }}
-                  href="#"
-                  className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 flex items-center justify-center transition"
-                  aria-label="YouTube"
-                >
-                  <FaYoutube size={14} />
-                </motion.a>
+                  Contact Sales
+                </Link>
+              </motion.div>
+            </div>
+          </div>
+        </ParallaxCtaBanner>
+
+        {/* ========================================================================= */}
+        {/* 11. FOOTER (DARK INK + LUXURY ARCHITECTURAL BACKDROP & CLEAR COLUMNS)     */}
+        {/* ========================================================================= */}
+        <footer className="relative bg-[#151B2E] text-white pt-16 lg:pt-24 pb-12 overflow-hidden">
+          {/* Subtle Architectural Luxury Hotel Night Backdrop */}
+          <img
+            src="/images/footer-hotel.jpg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-28"
+          />
+          {/* Deep dark ink gradient overlay keeping all links and icons crisp */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#151B2E] via-[#151B2E]/88 to-[#151B2E]/78"
+          />
+          {/* Subtle brass architectural top accent rule */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#B98A3E]/65 to-transparent"
+          />
+
+          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8 mb-14">
+              {/* Col 1: Brand & Social */}
+              <div className="sm:col-span-2 lg:col-span-5 space-y-5">
+                <Link href="/" className="focus-on-dark inline-flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-[#D71F2B] flex items-center justify-center text-white">
+                    <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M19 2H5C3.89543 2 3 2.89543 3 4V20C3 21.1046 3.89543 22 5 22H19C20.1046 22 21 21.1046 21 20V4C21 2.89543 20.1046 2 19 2ZM7 6H9V8H7V6ZM7 10H9V12H7V10ZM7 14H9V16H7V14ZM17 18H7V20H17V18ZM17 16H15V14H17V16ZM17 12H15V10H17V12ZM17 8H15V6H17V8ZM13 6H11V8H13V6ZM13 10H11V12H13V10ZM13 14H11V16H13V14Z" />
+                    </svg>
+                  </div>
+                  <span className="font-display text-2xl font-bold text-white">
+                    Raze<span className="text-[#FF5A65]">Host</span>
+                  </span>
+                </Link>
+
+                <p className="text-base text-white/80 max-w-sm leading-relaxed">
+                  A complete hotel management solution for modern hospitality businesses.
+                </p>
+
+                {/* Visible High-Contrast Social Icons */}
+                <div className="flex items-center gap-3 pt-2">
+                  <motion.a
+                    whileHover={{ y: -2 }}
+                    href="#"
+                    className="focus-on-dark w-10 h-10 rounded-full bg-white/10 hover:bg-[#D71F2B] border border-white/20 hover:border-[#D71F2B] text-white flex items-center justify-center transition-colors"
+                    aria-label="X (Twitter)"
+                  >
+                    <FaXTwitter size={16} />
+                  </motion.a>
+                  <motion.a
+                    whileHover={{ y: -2 }}
+                    href="#"
+                    className="focus-on-dark w-10 h-10 rounded-full bg-white/10 hover:bg-[#D71F2B] border border-white/20 hover:border-[#D71F2B] text-white flex items-center justify-center transition-colors"
+                    aria-label="LinkedIn"
+                  >
+                    <FaLinkedinIn size={16} />
+                  </motion.a>
+                  <motion.a
+                    whileHover={{ y: -2 }}
+                    href="#"
+                    className="focus-on-dark w-10 h-10 rounded-full bg-white/10 hover:bg-[#D71F2B] border border-white/20 hover:border-[#D71F2B] text-white flex items-center justify-center transition-colors"
+                    aria-label="YouTube"
+                  >
+                    <FaYoutube size={16} />
+                  </motion.a>
+                </div>
+              </div>
+
+              {/* Col 2: Product */}
+              <div className="lg:col-span-2">
+                <h4 className="font-display text-sm font-bold uppercase tracking-[0.18em] text-[#E6C280] mb-5">
+                  Product
+                </h4>
+                <ul className="space-y-3 text-base font-medium text-white/85">
+                  <li>
+                    <a href="#features" className="focus-on-dark hover:text-white transition-colors">
+                      Features
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#pricing" className="focus-on-dark hover:text-white transition-colors">
+                      Pricing
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#" className="focus-on-dark hover:text-white transition-colors">
+                      Integrations
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#" className="focus-on-dark hover:text-white transition-colors">
+                      What&apos;s New
+                    </a>
+                  </li>
+                </ul>
+              </div>
+
+              {/* Col 3: Solutions */}
+              <div className="lg:col-span-2">
+                <h4 className="font-display text-sm font-bold uppercase tracking-[0.18em] text-[#E6C280] mb-5">
+                  Solutions
+                </h4>
+                <ul className="space-y-3 text-base font-medium text-white/85">
+                  <li>
+                    <a href="#" className="focus-on-dark hover:text-white transition-colors">
+                      Hotels
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#" className="focus-on-dark hover:text-white transition-colors">
+                      Resorts
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#" className="focus-on-dark hover:text-white transition-colors">
+                      Restaurant Chains
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#" className="focus-on-dark hover:text-white transition-colors">
+                      Multi-Branch
+                    </a>
+                  </li>
+                </ul>
+              </div>
+
+              {/* Col 4: Resources */}
+              <div className="lg:col-span-3">
+                <h4 className="font-display text-sm font-bold uppercase tracking-[0.18em] text-[#E6C280] mb-5">
+                  Resources
+                </h4>
+                <ul className="space-y-3 text-base font-medium text-white/85">
+                  <li>
+                    <a href="#" className="focus-on-dark hover:text-white transition-colors">
+                      Blog
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#" className="focus-on-dark hover:text-white transition-colors">
+                      Help Center
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#" className="focus-on-dark hover:text-white transition-colors">
+                      Documentation
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#" className="focus-on-dark hover:text-white transition-colors">
+                      Community
+                    </a>
+                  </li>
+                </ul>
               </div>
             </div>
 
-            {/* Col 2: Product */}
-            <div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-gray-900 mb-4">Product</h4>
-              <ul className="space-y-2.5 text-xs font-semibold text-gray-600">
-                <li><a href="#features" className="hover:text-[#e02424] transition">Features</a></li>
-                <li><a href="#pricing" className="hover:text-[#e02424] transition">Pricing</a></li>
-                <li><a href="#" className="hover:text-[#e02424] transition">Integrations</a></li>
-                <li><a href="#" className="hover:text-[#e02424] transition">What&apos;s New</a></li>
-              </ul>
-            </div>
+            {/* Bottom Copyright, Legal & Language Selector */}
+            <div className="border-t border-white/15 pt-8 flex flex-col md:flex-row items-center justify-between gap-5 text-sm sm:text-base text-white/80">
+              <p>© 2026 RazeHost. All rights reserved.</p>
 
-            {/* Col 3: Solutions */}
-            <div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-gray-900 mb-4">Solutions</h4>
-              <ul className="space-y-2.5 text-xs font-semibold text-gray-600">
-                <li><a href="#" className="hover:text-[#e02424] transition">Hotels</a></li>
-                <li><a href="#" className="hover:text-[#e02424] transition">Resorts</a></li>
-                <li><a href="#" className="hover:text-[#e02424] transition">Restaurant Chains</a></li>
-                <li><a href="#" className="hover:text-[#e02424] transition">Multi-Branch</a></li>
-              </ul>
-            </div>
+              <div className="flex flex-wrap items-center justify-center gap-6">
+                <a href="#" className="focus-on-dark hover:text-white transition-colors">
+                  Privacy Policy
+                </a>
+                <a href="#" className="focus-on-dark hover:text-white transition-colors">
+                  Terms of Service
+                </a>
+                <a href="#" className="focus-on-dark hover:text-white transition-colors">
+                  Cookies
+                </a>
 
-            {/* Col 4: Resources */}
-            <div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-gray-900 mb-4">Resources</h4>
-              <ul className="space-y-2.5 text-xs font-semibold text-gray-600">
-                <li><a href="#" className="hover:text-[#e02424] transition">Blog</a></li>
-                <li><a href="#" className="hover:text-[#e02424] transition">Help Center</a></li>
-                <li><a href="#" className="hover:text-[#e02424] transition">Documentation</a></li>
-                <li><a href="#" className="hover:text-[#e02424] transition">Community</a></li>
-              </ul>
-            </div>
-          </div>
-
-          {/* Bottom Copyright & Legal */}
-          <div className="border-t border-gray-100 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-500">
-            <p>© 2026 HotelPro. All rights reserved.</p>
-
-            <div className="flex items-center gap-6">
-              <a href="#" className="hover:text-gray-900 transition">Privacy Policy</a>
-              <a href="#" className="hover:text-gray-900 transition">Terms of Service</a>
-              <a href="#" className="hover:text-gray-900 transition">Cookies</a>
-
-              <div className="flex items-center gap-1.5 text-gray-700 font-semibold cursor-pointer">
-                <FiGlobe size={14} />
-                <span>English</span>
-                <FiChevronDown size={12} />
+                <div className="relative group">
+                  <button
+                    type="button"
+                    aria-haspopup="true"
+                    aria-label="Language selector"
+                    className="focus-on-dark flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold cursor-pointer transition-colors"
+                  >
+                    <FiGlobe size={15} aria-hidden="true" />
+                    <span>English</span>
+                    <FiChevronDown
+                      size={14}
+                      aria-hidden="true"
+                      className="transition-transform duration-200 group-hover:rotate-180 group-focus-within:rotate-180"
+                    />
+                  </button>
+                  <div className="invisible opacity-0 translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-200 absolute right-0 bottom-full pb-2 w-36">
+                    <div className="rounded-lg bg-white text-[#151B2E] border border-[#151B2E]/15 shadow-xl p-1.5 text-sm font-semibold">
+                      <span className="flex items-center justify-between px-3 py-2 rounded-md bg-[#F3F5F8] text-[#151B2E]">
+                        <span>English</span>
+                        <FiCheck size={14} className="text-[#D71F2B]" aria-hidden="true" />
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </footer>
-    </div>
+        </footer>
+      </div>
+    </MotionConfig>
   );
 }

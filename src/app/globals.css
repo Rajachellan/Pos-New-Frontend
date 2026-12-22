@@ -351,3 +351,99 @@ h6 {
   contain-intrinsic-size: auto 58px;
 }
 
+/* ========================================================================= */
+/* HOTELPRO LANDING PAGE DESIGN SYSTEM (Scoped to .hotelpro-landing)         */
+/* ========================================================================= */
+.hotelpro-landing {
+  --hp-red: #D71F2B;
+  --hp-red-hover: #B81722;
+  --hp-wine: #3B0D16;
+  --hp-wine-deep: #2A0810;
+  --hp-ink: #151B2E;
+  --hp-ink-muted: #3A435C;
+  --hp-brass: #B98A3E;
+  --hp-mist: #F3F5F8;
+  --hp-white: #FFFFFF;
+
+  font-family: var(--font-manrope), "Noto Sans", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  color: var(--hp-ink);
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-x: clip;
+}
+
+.hotelpro-landing h1,
+.hotelpro-landing h2,
+.hotelpro-landing h3,
+.hotelpro-landing h4,
+.hotelpro-landing .font-display {
+  font-family: var(--font-bricolage), var(--font-manrope), "Noto Sans", "Segoe UI", Roboto, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+/* Explicit rupee glyph fallback stack so ₹ always renders cleanly */
+.rupee-glyph {
+  font-family: var(--font-manrope), "Noto Sans", "Segoe UI", Roboto, Arial, sans-serif;
+  font-weight: 700;
+}
+
+/* Signature Hotel Key-Card Shape: ONE larger chamfered top-right corner */
+.keycard-shape {
+  clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%);
+}
+
+.keycard-shape-sm {
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+}
+
+.keycard-shape-lg {
+  clip-path: polygon(0 0, calc(100% - 34px) 0, 100% 34px, 100% 100%, 0 100%);
+}
+
+/* Accessible visible keyboard focus inside landing page */
+.hotelpro-landing a:focus-visible,
+.hotelpro-landing button:focus-visible {
+  outline: 2px solid #D71F2B;
+  outline-offset: 3px;
+}
+
+.hotelpro-landing .focus-on-dark:focus-visible {
+  outline: 2px solid #FFFFFF;
+  outline-offset: 3px;
+}
+
+/* Subtle live kitchen pulse dot */
+@keyframes hpLivePulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.hp-live-ring {
+  animation: hpLivePulse 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none !important;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .hp-live-ring {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+
