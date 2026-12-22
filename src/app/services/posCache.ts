@@ -260,13 +260,17 @@ export function prefetchPosCoreData(force = false): void {
     fetchAndCache(`areas:${branchKey}`, `/get/area/branch${branchQuery}`, { skipIfFreshMs: 60 * 1000 }),
     fetchAndCache(`tables:${branchKey}`, `/get/tables/branch${branchQuery}`, { skipIfFreshMs: 15 * 1000 }),
     fetchAndCache(`kitchen:${branchKey}`, `/kitchen/orders${branchQuery}`, { skipIfFreshMs: 15 * 1000 }),
-    fetchAndCache(`orders:history:${branchKey}`, `/orders/history${branchQuery}`, {
-      skipIfFreshMs: 45 * 1000,
-      extract: (resData) =>
-        resData?.success
-          ? { orders: Array.isArray(resData.data) ? resData.data : [], summary: resData.summary }
-          : null,
-    }),
+    fetchAndCache(
+      `orders:history:${branchKey}`,
+      `/orders/history${branchQuery ? `${branchQuery}&limit=200` : "?limit=200"}`,
+      {
+        skipIfFreshMs: 45 * 1000,
+        extract: (resData) =>
+          resData?.success
+            ? { orders: Array.isArray(resData.data) ? resData.data : [], summary: resData.summary }
+            : null,
+      }
+    ),
   ]).catch(() => {});
 }
 
@@ -290,13 +294,17 @@ export function prefetchRouteData(href: string): void {
     fetchAndCache(`takeaway:${branchKey}`, `/takeaway/orders${branchQuery}`, { skipIfFreshMs: 15 * 1000 }).catch(() => {});
     fetchAndCache("menus", "/get/menus", { skipIfFreshMs: 3 * 60 * 1000 }).catch(() => {});
   } else if (href.startsWith("/user-dashboard/order-history")) {
-    fetchAndCache(`orders:history:${branchKey}`, `/orders/history${branchQuery}`, {
-      skipIfFreshMs: 30 * 1000,
-      extract: (resData) =>
-        resData?.success
-          ? { orders: Array.isArray(resData.data) ? resData.data : [], summary: resData.summary }
-          : null,
-    }).catch(() => {});
+    fetchAndCache(
+      `orders:history:${branchKey}`,
+      `/orders/history${branchQuery ? `${branchQuery}&limit=200` : "?limit=200"}`,
+      {
+        skipIfFreshMs: 30 * 1000,
+        extract: (resData) =>
+          resData?.success
+            ? { orders: Array.isArray(resData.data) ? resData.data : [], summary: resData.summary }
+            : null,
+      }
+    ).catch(() => {});
   } else if (href.startsWith("/user-dashboard/rooms")) {
     fetchAndCache(`rooms:${branchKey}`, `/rooms${branchQuery}`, { skipIfFreshMs: 30 * 1000 }).catch(() => {});
   }

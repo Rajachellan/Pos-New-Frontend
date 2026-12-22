@@ -4,7 +4,7 @@ import React, { useEffect, useState, useMemo, useRef, useDeferredValue } from "r
 import Link from "next/link";
 import api from "../../services/api";
 import { getSocket } from "../../services/socket";
-import { getCached, setCached, getSelectedBranchKey } from "../../services/posCache";
+import { getCached, setCached, isCacheFresh, getSelectedBranchKey } from "../../services/posCache";
 import { AxiosError } from "axios";
 import {
   FiPlus,
@@ -146,19 +146,15 @@ export default function TakeawayPage() {
     }
   }
 
-  // Fetch Menu Items for new order modal (Stale-while-revalidate)
+  // Fetch Menu Items for new order modal (Stale-while-revalidate, skips redundant fetch if fresh)
   async function fetchMenuItems() {
+    if (menuItems.length > 0 && isCacheFresh("menus", 2 * 60 * 1000)) return;
     try {
       const res = await api.get("/get/menus");
       const list = Array.isArray(res?.data?.data) ? res.data.data : [];
       const available = list.filter((m: MenuItem) => m.availabilityStatus !== "UNAVAILABLE");
       setMenuItems(available);
       setCached("menus", list);
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem(MENUS_CACHE_KEY, JSON.stringify(list));
-        } catch {}
-      }
     } catch (err) {
       console.error("Failed to fetch menu items", err);
     }
@@ -169,8 +165,12 @@ export default function TakeawayPage() {
     fetchMenuItems();
 
     const socket = getSocket();
+    let refreshDebounce: ReturnType<typeof setTimeout> | null = null;
     const handleOrderChange = () => {
-      fetchOrders(true);
+      if (refreshDebounce) clearTimeout(refreshDebounce);
+      refreshDebounce = setTimeout(() => {
+        fetchOrders(true);
+      }, 300);
     };
 
     socket.on("kot_received", handleOrderChange);
@@ -182,6 +182,7 @@ export default function TakeawayPage() {
     window.addEventListener("pos_branch_changed", handleBranchChange);
 
     return () => {
+      if (refreshDebounce) clearTimeout(refreshDebounce);
       socket.off("kot_received", handleOrderChange);
       socket.off("order_updated", handleOrderChange);
       window.removeEventListener("pos_branch_changed", handleBranchChange);

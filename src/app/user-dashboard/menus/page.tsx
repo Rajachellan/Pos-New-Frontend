@@ -299,6 +299,35 @@ function MenusContent() {
   const [dietFilter, setDietFilter] = useState<"all" | "veg" | "non_veg" | "selected">("all")
   const [loading, setLoading] = useState(true)
   const lastFetchedCartTableRef = useRef<string>("")
+  const cartMutationChainRef = useRef<Promise<void>>(Promise.resolve())
+  const pendingCartMutationsRef = useRef<number>(0)
+
+  // Serialize cart mutations so rapid +Add / + / - clicks NEVER collide on MongoDB or flicker UI!
+  const enqueueCartMutation = useCallback(
+    (targetTableId: string, requestFn: () => Promise<any>, onError?: (err: unknown) => void) => {
+      pendingCartMutationsRef.current += 1
+      cartMutationChainRef.current = cartMutationChainRef.current
+        .catch(() => {})
+        .then(async () => {
+          try {
+            const res = await requestFn()
+            pendingCartMutationsRef.current = Math.max(0, pendingCartMutationsRef.current - 1)
+            // Only overwrite optimistic state when the LAST queued click finishes (zero visual stutter!)
+            if (res?.data?.data && pendingCartMutationsRef.current === 0) {
+              setCart(res.data.data)
+              setCached(`cart:${targetTableId}`, res.data.data, false)
+            }
+          } catch (err) {
+            pendingCartMutationsRef.current = Math.max(0, pendingCartMutationsRef.current - 1)
+            onError?.(err)
+            if (pendingCartMutationsRef.current === 0) {
+              fetchCart(targetTableId)
+            }
+          }
+        })
+    },
+    []
+  )
 
   // Modals & small-screen order drawer
   const [showMobileCart, setShowMobileCart] = useState(false)
@@ -683,21 +712,17 @@ function MenusContent() {
       return updated
     })
 
-    try {
-      const res = await api.post('/add/cart', {
-        tableId: targetTableId,
-        menuId: menuItem._id,
-        quantity: 1,
-      })
-      if (res?.data?.data) {
-        setCart(res.data.data)
-        setCached(`cart:${targetTableId}`, res.data.data, false)
-      }
-    } catch (err) {
-      console.error("Failed to add item to cart", err)
-      fetchCart(targetTableId)
-    }
-  }, [])
+    enqueueCartMutation(
+      targetTableId,
+      () =>
+        api.post('/add/cart', {
+          tableId: targetTableId,
+          menuId: menuItem._id,
+          quantity: 1,
+        }),
+      (err) => console.error("Failed to add item to cart", err)
+    )
+  }, [enqueueCartMutation])
 
   const handleAddItem = useCallback(async (menuItem: MenuItem) => {
     if (!activeTableId) {
@@ -855,25 +880,23 @@ function MenusContent() {
       return updated
     })
 
-    try {
-      const res = await api.post('/update/quantity', {
-        tableId: activeTableId,
-        itemId: serverItemId,
-        action,
-      })
-      if (res?.data?.data) {
-        setCart(res.data.data)
-        setCached(`cart:${activeTableId}`, res.data.data, false)
+    enqueueCartMutation(
+      activeTableId,
+      () =>
+        api.post('/update/quantity', {
+          tableId: activeTableId,
+          itemId: serverItemId,
+          action,
+        }),
+      (err) => {
+        const axiosError = err as AxiosError<{ message?: string }>
+        if (axiosError.response?.status === 403) {
+          alert(axiosError.response.data?.message || "Bill is locked after printing.")
+        }
+        console.error("Failed to update quantity", err)
       }
-    } catch (err) {
-      const axiosError = err as AxiosError<{ message?: string }>
-      if (axiosError.response?.status === 403) {
-        alert(axiosError.response.data?.message || "Bill is locked after printing.")
-      }
-      console.error("Failed to update quantity", err)
-      fetchCart(activeTableId)
-    }
-  }, [activeTableId, isBillLocked])
+    )
+  }, [activeTableId, isBillLocked, enqueueCartMutation])
 
   // Delete / Remove Item (Optimistic UI, blocked after bill print)
   async function handleDeleteItem(item: CartItem) {
@@ -898,24 +921,22 @@ function MenusContent() {
       return updated
     })
 
-    try {
-      const res = await api.post('/remove/cart', {
-        tableId: activeTableId,
-        itemId: item._id?.startsWith("opt_") ? undefined : item._id,
-        menuId: targetMenuId,
-      })
-      if (res?.data?.data) {
-        setCart(res.data.data)
-        setCached(`cart:${activeTableId}`, res.data.data, false)
+    enqueueCartMutation(
+      activeTableId,
+      () =>
+        api.post('/remove/cart', {
+          tableId: activeTableId,
+          itemId: item._id?.startsWith("opt_") ? undefined : item._id,
+          menuId: targetMenuId,
+        }),
+      (err) => {
+        const axiosError = err as AxiosError<{ message?: string }>
+        if (axiosError.response?.status === 403) {
+          alert(axiosError.response.data?.message || "Items cannot be removed after printing the bill.")
+        }
+        console.error("Failed to remove item", err)
       }
-    } catch (err) {
-      const axiosError = err as AxiosError<{ message?: string }>
-      if (axiosError.response?.status === 403) {
-        alert(axiosError.response.data?.message || "Items cannot be removed after printing the bill.")
-      }
-      console.error("Failed to remove item", err)
-      fetchCart(activeTableId)
-    }
+    )
   }
 
   // Cancel specific product

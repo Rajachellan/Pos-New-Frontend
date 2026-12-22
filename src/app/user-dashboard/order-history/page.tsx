@@ -296,6 +296,7 @@ function OrderHistoryContent() {
 
       if (targetRange?.startDate) params.append("startDate", targetRange.startDate);
       if (targetRange?.endDate) params.append("endDate", targetRange.endDate);
+      if (isDefaultAllTime) params.append("limit", "200");
 
       const queryString = params.toString() ? `?${params.toString()}` : "";
       const res = await api.get(`/orders/history${queryString}`);
