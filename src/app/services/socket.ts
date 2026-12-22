@@ -35,12 +35,14 @@ export function getSocket(): Socket {
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
       timeout: 20000,
+      auth: (cb) => {
+        const token = typeof window !== "undefined" ? localStorage.getItem("Token") || "" : "";
+        cb({ token });
+      },
     });
 
     socket.on("connect", () => {
-      console.log("[Socket.io] Connected to server:", socket?.id);
       if (currentBranchId) {
-        console.log("[Socket.io] Re-joining branch room:", currentBranchId);
         socket?.emit("join_branch", { branchId: currentBranchId });
       }
     });
@@ -50,7 +52,18 @@ export function getSocket(): Socket {
     });
 
     socket.on("connect_error", (error) => {
-      console.error(`[Socket.io] Connection error (${socketUrl}):`, error.message);
+      const msg = String(error?.message || "");
+      if (
+        typeof window !== "undefined" &&
+        (msg === "TOKEN_EXPIRED" || msg === "UNAUTHORIZED") &&
+        Boolean(localStorage.getItem("Token"))
+      ) {
+        window.dispatchEvent(
+          new CustomEvent("pos_session_expired", {
+            detail: { reason: "Your session has expired. Please sign in again." },
+          })
+        );
+      }
     });
   }
 

@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /user-dashboard/
+Disallow: /admin-dashboard/
+Disallow: /super-admin/
+Disallow: /customer-tv/
+Disallow: /api/

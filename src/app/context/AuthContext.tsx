@@ -340,6 +340,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const loginUser = (data: any) => {
+    disconnectSocket();
     localStorage.setItem("Token", data.token);
 
     const isAdminUser =
