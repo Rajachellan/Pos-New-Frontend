@@ -6,6 +6,11 @@ import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import HotelSlider from "./components/HomepageSlider";
 import { AnimatedStatNumber, ParallaxCtaBanner } from "./components/LandingMotion";
 import {
+  HospitalityShowcaseSection,
+  SeamlessWorkflowSection,
+  HotelierGallerySection,
+} from "./components/HomeExtraSections";
+import {
   FiArrowRight,
   FiCheck,
   FiChevronDown,
@@ -120,7 +125,9 @@ export default function LandingPage() {
                 { label: "Product", href: "#product" },
                 { label: "Features", href: "#features" },
                 { label: "Solutions", href: "#solutions" },
+                { label: "Showcase", href: "#hospitality-showcase" },
                 { label: "Pricing", href: "#pricing" },
+                { label: "Gallery", href: "#gallery" },
               ].map((navItem) => (
                 <a
                   key={navItem.label}
@@ -187,6 +194,10 @@ export default function LandingPage() {
                 </div>
               </div>
             </nav>
+
+
+
+            
 
             {/* Right Action Buttons */}
             <div className="hidden md:flex items-center gap-3 shrink-0">
@@ -289,7 +300,9 @@ export default function LandingPage() {
                     { label: "Product", href: "#product" },
                     { label: "Features", href: "#features" },
                     { label: "Solutions", href: "#solutions" },
+                    { label: "Showcase", href: "#hospitality-showcase" },
                     { label: "Pricing", href: "#pricing" },
+                    { label: "Gallery", href: "#gallery" },
                   ].map((item) => (
                     <a
                       key={item.label}
@@ -396,7 +409,7 @@ export default function LandingPage() {
                   <img
                     src={logo.src}
                     alt={logo.name}
-                    className="h-14 sm:h-16 lg:h-20 max-w-[175px] sm:max-w-[210px] w-auto object-contain mix-blend-multiply filter grayscale opacity-75 group-hover:grayscale-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-300"
+                    className="h-14 sm:h-16 lg:h-20 max-w-[175px] sm:max-w-[210px] w-auto object-contain mix-blend-multiply filter  group-hover:grayscale-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-300"
                   />
                 </div>
               ))}
@@ -495,6 +508,27 @@ export default function LandingPage() {
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#151B2E]/50 via-transparent to-transparent" />
                 </div>
+
+                {/* Secondary Overlapping Concierge Desk Inset Photo */}
+                <motion.div
+                  initial={{ y: -14 }}
+                  whileInView={{ y: 0 }}
+                  viewport={{ once: true, amount: "some" }}
+                  transition={{ duration: 0.55, delay: 0.12, ease: "easeOut" }}
+                  className="hidden sm:block absolute top-10 -left-7 z-10 w-44 rounded-xl overflow-hidden border-2 border-white shadow-2xl shadow-[#151B2E]/25 bg-[#151B2E]"
+                >
+                  <img
+                    src="/images/workflow-concierge.jpg"
+                    alt="Marble hotel concierge desk with POS tablet"
+                    className="w-full h-28 object-cover transition-transform duration-500 hover:scale-105"
+                  />
+                  <div className="px-3 py-2 bg-[#151B2E] text-white flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#E6C280]">
+                      Smart Desk
+                    </span>
+                    <span className="w-2 h-2 rounded-full bg-emerald-400" aria-hidden="true" />
+                  </div>
+                </motion.div>
 
                 {/* Floating "Smooth Check-ins" Card in Signature Hotel Key-Card Shape */}
                 <motion.div
@@ -637,24 +671,32 @@ export default function LandingPage() {
                   title: "Room & Housekeeping",
                   desc: "Room allocation, cleaning status and maintenance tracking.",
                   icon: <MdOutlineCleaningServices size={24} aria-hidden="true" />,
+                  image: "/images/showcase-suite.jpg",
+                  imageAlt: "Luxury hotel master suite prepared by housekeeping",
                   variant: "compact" as const,
                 },
                 {
                   title: "POS & Restaurant",
                   desc: "KOT, menu management, table orders and billing.",
                   icon: <MdOutlineTableRestaurant size={24} aria-hidden="true" />,
+                  image: "/images/showcase-dining.jpg",
+                  imageAlt: "Upscale hotel fine dining room and marble cocktail bar",
                   variant: "compact" as const,
                 },
                 {
                   title: "Billing & Payments",
                   desc: "Generate invoices, multi-payment methods and GST support.",
                   icon: <FiDollarSign size={24} aria-hidden="true" />,
+                  image: "/images/workflow-concierge.jpg",
+                  imageAlt: "Luxury hotel concierge desk with smart POS terminal",
                   variant: "compact" as const,
                 },
                 {
                   title: "Guest Management",
                   desc: "Track guest history, preferences and feedback.",
                   icon: <FiUsers size={24} aria-hidden="true" />,
+                  image: "/images/gallery-spa.jpg",
+                  imageAlt: "Serene five-star indoor thermal spa pool for hotel guests",
                   variant: "compact" as const,
                 },
                 {
@@ -667,6 +709,8 @@ export default function LandingPage() {
                   title: "Staff Management",
                   desc: "Role-based access, attendance and shift management.",
                   icon: <FiShield size={24} aria-hidden="true" />,
+                  image: "/images/workflow-kitchen.jpg",
+                  imageAlt: "Hotel culinary team preparing evening fine dining service",
                   variant: "compact" as const,
                 },
                 {
@@ -677,6 +721,8 @@ export default function LandingPage() {
                       <path d="M19 2H5C3.89543 2 3 2.89543 3 4V20C3 21.1046 3.89543 22 5 22H19C20.1046 22 21 21.1046 21 20V4C21 2.89543 20.1046 2 19 2ZM7 6H9V8H7V6ZM7 10H9V12H7V10ZM7 14H9V16H7V14ZM17 18H7V20H17V18ZM17 16H15V14H17V16ZM17 12H15V10H17V12ZM17 8H15V6H17V8ZM13 6H11V8H13V6ZM13 10H11V12H13V10ZM13 14H11V16H13V14Z" />
                     </svg>
                   ),
+                  image: "/images/showcase-resort.jpg",
+                  imageAlt: "Luxury tropical resort property with infinity pool and villas",
                   variant: "compact" as const,
                 },
               ].map((module, idx) => {
@@ -781,24 +827,37 @@ export default function LandingPage() {
                     whileInView={{ scale: 1 }}
                     viewport={{ once: true, amount: "some" }}
                     transition={{ duration: 0.4, delay: (idx % 4) * 0.05 }}
-                    className="group rounded-2xl bg-[#F3F5F8] hover:bg-white p-7 border border-[#151B2E]/10 hover:border-[#D71F2B]/40 hover:shadow-xl hover:shadow-[#151B2E]/8 transition-all duration-300 flex flex-col justify-between"
+                    className="group rounded-2xl bg-[#F3F5F8] hover:bg-white border border-[#151B2E]/10 hover:border-[#D71F2B]/40 hover:shadow-xl hover:shadow-[#151B2E]/8 transition-all duration-300 flex flex-col overflow-hidden"
                   >
-                    <div className="flex items-center justify-between mb-6">
-                      <div className="w-12 h-12 rounded-xl bg-white group-hover:bg-[#D71F2B] text-[#D71F2B] group-hover:text-white border border-[#151B2E]/8 group-hover:border-[#D71F2B] flex items-center justify-center transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6">
-                        {module.icon}
+                    <div className="relative h-36 w-full overflow-hidden bg-[#151B2E]">
+                      <img
+                        src={module.image}
+                        alt={module.imageAlt}
+                        className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-gradient-to-t from-[#151B2E]/65 via-[#151B2E]/15 to-transparent"
+                      />
+                      <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
+                        <div className="w-10 h-10 rounded-xl bg-white/95 group-hover:bg-[#D71F2B] text-[#D71F2B] group-hover:text-white flex items-center justify-center shadow-md transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6">
+                          {module.icon}
+                        </div>
+                        <span className="text-xs font-bold tracking-[0.18em] text-[#E6C280] bg-[#151B2E]/75 backdrop-blur-sm px-2.5 py-1 rounded-md border border-[#B98A3E]/35">
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
                       </div>
-                      <span className="text-xs font-bold tracking-[0.18em] text-[#3A435C]/70 group-hover:text-[#D71F2B] transition-colors">
-                        {String(idx + 1).padStart(2, "0")}
-                      </span>
                     </div>
 
-                    <div>
-                      <h3 className="font-display text-xl font-bold text-[#151B2E] mb-2">
-                        {module.title}
-                      </h3>
-                      <p className="text-base text-[#3A435C] leading-relaxed">
-                        {module.desc}
-                      </p>
+                    <div className="p-6 flex-1 flex flex-col justify-between">
+                      <div>
+                        <h3 className="font-display text-xl font-bold text-[#151B2E] mb-2">
+                          {module.title}
+                        </h3>
+                        <p className="text-base text-[#3A435C] leading-relaxed">
+                          {module.desc}
+                        </p>
+                      </div>
                     </div>
                   </motion.div>
                 );
@@ -861,6 +920,47 @@ export default function LandingPage() {
                   </motion.li>
                 ))}
               </ul>
+
+              {/* 3-Photo Guest Touchpoints Mini Visual Strip */}
+              <div className="pt-4">
+                <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#3A435C] mb-3">
+                  Every Guest Touchpoint Connected
+                </p>
+                <div className="grid grid-cols-3 gap-3">
+                  {[
+                    {
+                      src: "/images/gallery-spa.jpg",
+                      label: "Thermal Spa",
+                    },
+                    {
+                      src: "/images/gallery-rooftop.jpg",
+                      label: "Rooftop Lounge",
+                    },
+                    {
+                      src: "/images/showcase-suite.jpg",
+                      label: "Luxury Suites",
+                    },
+                  ].map((thumb) => (
+                    <div
+                      key={thumb.label}
+                      className="group relative h-24 rounded-xl overflow-hidden bg-[#151B2E] border border-[#151B2E]/10 shadow-sm"
+                    >
+                      <img
+                        src={thumb.src}
+                        alt={thumb.label}
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-108"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-gradient-to-t from-[#151B2E]/85 via-[#151B2E]/15 to-transparent"
+                      />
+                      <span className="absolute bottom-2 left-2.5 right-2 text-[11px] font-bold text-white leading-tight truncate">
+                        {thumb.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
 
             {/* Right Large Suite Photo Reaching the Screen Edge + Overlapping Key-Card Review */}
@@ -952,6 +1052,26 @@ export default function LandingPage() {
                   </div>
                 </div>
 
+                {/* Secondary Floating Culinary Pass Inset Photo */}
+                <motion.div
+                  initial={{ y: -12 }}
+                  whileInView={{ y: 0 }}
+                  viewport={{ once: true, amount: "some" }}
+                  transition={{ duration: 0.55, delay: 0.1 }}
+                  className="hidden sm:block absolute -top-6 -right-4 z-10 w-44 rounded-xl overflow-hidden border border-[#B98A3E]/70 shadow-2xl shadow-black/50 bg-[#2A0810]"
+                >
+                  <img
+                    src="/images/workflow-kitchen.jpg"
+                    alt="Chef culinary pass plating dinner service"
+                    className="w-full h-28 object-cover transition-transform duration-500 hover:scale-105"
+                  />
+                  <div className="px-3 py-1.5 bg-[#2A0810] text-center">
+                    <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#E6C280]">
+                      KDS Culinary Pass
+                    </span>
+                  </div>
+                </motion.div>
+
                 {/* Floating Key-Card: Live Kitchen Orders with Soft Pulsing Live Dot */}
                 <motion.div
                   initial={{ y: 18 }}
@@ -1040,6 +1160,16 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
+
+        {/* ========================================================================= */}
+        {/* EXTRA SECTION 1: HOSPITALITY FORMATS SHOWCASE (INTERACTIVE + 4 PHOTOS)    */}
+        {/* ========================================================================= */}
+        <HospitalityShowcaseSection />
+
+        {/* ========================================================================= */}
+        {/* EXTRA SECTION 2: 3-STEP OPERATIONAL WORKFLOW (DARK INK EDITORIAL)         */}
+        {/* ========================================================================= */}
+        <SeamlessWorkflowSection />
 
         {/* ========================================================================= */}
         {/* 9. PRICING SECTION (RAISED KEY-CARD PROFESSIONAL + ALIGNED ROWS/BUTTONS)  */}
@@ -1237,6 +1367,11 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
+
+        {/* ========================================================================= */}
+        {/* EXTRA SECTION 3: HOTELIER STORIES & CURATED SPACES GALLERY (LIGHTBOX)     */}
+        {/* ========================================================================= */}
+        <HotelierGallerySection />
 
         {/* ========================================================================= */}
         {/* 10. FINAL CTA (FULL-WIDTH PHOTO WITH WINE OVERLAY & SLOW PARALLAX)        */}
