@@ -53,6 +53,7 @@ interface Order {
   gstAmount?: number;
   totalAmount: number;
   paymentMethod?: string;
+  paidAt?: string;
   status: "PENDING" | "ORDERED" | "PREPARING" | "READY" | "COMPLETED" | "CANCELLED";
   billPrinted?: boolean;
   notes?: string;
@@ -95,6 +96,7 @@ function formatTableLabel(order: { orderType?: string; tableId?: TableInfo }): s
 
 interface Summary {
   totalOrders: number;
+  completedCount?: number;
   totalRevenue: number | null;
   activeCount: number;
   cancelledCount: number;
@@ -102,6 +104,16 @@ interface Summary {
   todayRevenue?: number;
   yesterdayRevenue?: number;
   thisMonthRevenue?: number;
+  returnedOrders?: number;
+  isTruncated?: boolean;
+}
+
+function isOrderSettled(order: Order): boolean {
+  if (!order || order.status === "CANCELLED") return false;
+  if (order.status === "COMPLETED") return true;
+  if (order.paidAt) return true;
+  const pm = (order.paymentMethod || "").trim().toUpperCase();
+  return pm === "CASH" || pm === "CARD" || pm === "UPI" || pm === "CHEQUE";
 }
 
 type DatePreset =
@@ -508,14 +520,14 @@ function OrderHistoryContent() {
     return "OTHER ITEMS";
   };
 
-  // Single-pass status counts
+  // Single-pass status counts (recognizes pre-paid Takeaway orders as settled)
   const statusCounts = useMemo(() => {
     let completed = 0;
     let active = 0;
     let cancelled = 0;
     for (const o of orders) {
-      if (o.status === "COMPLETED") completed++;
-      else if (o.status === "CANCELLED") cancelled++;
+      if (o.status === "CANCELLED") cancelled++;
+      else if (isOrderSettled(o)) completed++;
       else if (o.status === "PENDING" || o.status === "ORDERED" || o.status === "PREPARING" || o.status === "READY") active++;
     }
     return {
@@ -529,8 +541,11 @@ function OrderHistoryContent() {
   // Orders matching selected Status tab (used as base for item-wise sales breakdown)
   const statusFilteredOrders = useMemo(() => {
     if (selectedStatus === "ALL") return orders;
+    if (selectedStatus === "COMPLETED") {
+      return orders.filter((o) => isOrderSettled(o));
+    }
     if (selectedStatus === "ACTIVE") {
-      return orders.filter((o) => ["PENDING", "ORDERED", "PREPARING", "READY"].includes(o.status));
+      return orders.filter((o) => !isOrderSettled(o) && ["PENDING", "ORDERED", "PREPARING", "READY"].includes(o.status));
     }
     return orders.filter((o) => o.status === selectedStatus);
   }, [orders, selectedStatus]);
@@ -932,7 +947,7 @@ function OrderHistoryContent() {
                 Completed
               </p>
               <h3 className="text-lg sm:text-xl font-extrabold text-emerald-600 mt-0.5 tabular-nums">
-                {statusCounts.COMPLETED.toLocaleString("en-IN")}
+                {(summary.completedCount ?? statusCounts.COMPLETED).toLocaleString("en-IN")}
               </h3>
               <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">{activeDateRange.label}</p>
             </div>
@@ -957,7 +972,7 @@ function OrderHistoryContent() {
               {(summary.totalOrders || 0).toLocaleString("en-IN")}
             </h3>
             <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">
-              {statusCounts.COMPLETED} settled
+              {(summary.completedCount ?? statusCounts.COMPLETED).toLocaleString("en-IN")} settled
             </p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg shrink-0">
@@ -1522,11 +1537,20 @@ function OrderHistoryContent() {
                         )}
                       </td>
 
-                      <td className="py-3 px-4 whitespace-nowrap">{getStatusBadge(order.status)}</td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {isOrderSettled(order) && order.status !== "COMPLETED" ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            Paid
+                          </span>
+                        ) : (
+                          getStatusBadge(order.status)
+                        )}
+                      </td>
 
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
-                          {["PENDING", "ORDERED", "PREPARING", "READY"].includes(order.status) && (
+                          {!isOrderSettled(order) && ["PENDING", "ORDERED", "PREPARING", "READY"].includes(order.status) && (
                             <>
                               <button
                                 type="button"

@@ -22,6 +22,7 @@ import {
   RiCloseLine,
 } from 'react-icons/ri'
 import { useAuth } from '@/src/app/context/AuthContext'
+import { clearReceiptBrandingCache } from '../../utils/receiptBranding'
 
 interface Branch {
   _id: string
@@ -154,8 +155,10 @@ function BranchesPage() {
         const newUrl = res.data.url
         setLogoUrl(newUrl)
         if (typeof window !== 'undefined') {
+          clearReceiptBrandingCache()
           const prev = JSON.parse(localStorage.getItem('pos_terminal_settings') || '{}')
           localStorage.setItem('pos_terminal_settings', JSON.stringify({ ...prev, logoUrl: newUrl }))
+          window.dispatchEvent(new Event('pos_branding_updated'))
           window.dispatchEvent(new Event('pos_branch_changed'))
         }
         setNotification({
@@ -223,6 +226,7 @@ function BranchesPage() {
           receiptFooter,
         })
         if (typeof window !== 'undefined') {
+          clearReceiptBrandingCache()
           localStorage.setItem(
             'pos_terminal_settings',
             JSON.stringify({
@@ -236,6 +240,7 @@ function BranchesPage() {
               receiptFooter,
             })
           )
+          window.dispatchEvent(new Event('pos_branding_updated'))
           window.dispatchEvent(new Event('pos_branch_changed'))
         }
         setNotification({
@@ -256,6 +261,7 @@ function BranchesPage() {
           receiptFooter,
         })
         if (typeof window !== 'undefined') {
+          clearReceiptBrandingCache()
           localStorage.setItem(
             'pos_terminal_settings',
             JSON.stringify({
@@ -269,6 +275,7 @@ function BranchesPage() {
               receiptFooter,
             })
           )
+          window.dispatchEvent(new Event('pos_branding_updated'))
           window.dispatchEvent(new Event('pos_branch_changed'))
         }
         setNotification({

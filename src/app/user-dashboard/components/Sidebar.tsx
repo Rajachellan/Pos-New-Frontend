@@ -1,6 +1,6 @@
 "use client"
 
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import {
@@ -21,6 +21,7 @@ import { SiJirasoftware } from "react-icons/si"
 import { FiX, FiChevronLeft, FiChevronRight } from "react-icons/fi"
 import { useAuth } from '@/src/app/context/AuthContext'
 import { prefetchRouteData } from '@/src/app/services/posCache'
+import { getActiveBranchReceiptInfo, getCachedBranchLogoUrl } from '@/src/app/utils/receiptBranding'
 
 interface SidebarProps {
   mobileOpen?: boolean;
@@ -33,6 +34,48 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = true, o
   const router = useRouter()
   const pathname = usePathname()
   const { user, organizationName, isAdmin, isManager, isSuperAdmin, logout } = useAuth()
+  const [branchLogoUrl, setBranchLogoUrl] = useState<string>("")
+  const [logoLoadError, setLogoLoadError] = useState<boolean>(false)
+
+  useEffect(() => {
+    let active = true
+
+    const syncLogo = async (forceRefresh = false) => {
+      const cached = getCachedBranchLogoUrl()
+      if (active) {
+        if (cached) {
+          setBranchLogoUrl(cached)
+          setLogoLoadError(false)
+        } else if (forceRefresh) {
+          setBranchLogoUrl("")
+          setLogoLoadError(false)
+        }
+      }
+      try {
+        const info = await getActiveBranchReceiptInfo()
+        if (active) {
+          setBranchLogoUrl(info?.logoUrl || "")
+          setLogoLoadError(false)
+        }
+      } catch {}
+    }
+
+    syncLogo(false)
+
+    const handleBrandingChange = () => {
+      syncLogo(true)
+    }
+
+    window.addEventListener("pos_branch_changed", handleBrandingChange)
+    window.addEventListener("pos_branding_updated", handleBrandingChange)
+    window.addEventListener("storage", handleBrandingChange)
+    return () => {
+      active = false
+      window.removeEventListener("pos_branch_changed", handleBrandingChange)
+      window.removeEventListener("pos_branding_updated", handleBrandingChange)
+      window.removeEventListener("storage", handleBrandingChange)
+    }
+  }, [])
 
   const displayName = user?.name || user?.username || "Staff User"
   const userRoleDisplay = isSuperAdmin()
@@ -124,10 +167,23 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed = true, o
         <div className={`flex items-center ${isRail ? "justify-center" : "justify-between gap-2"} pt-1`}>
           <div className="flex items-center gap-2.5 min-w-0">
             <div
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-red-600 to-rose-500 shadow-sm shadow-red-900/40"
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl overflow-hidden ${
+                branchLogoUrl && !logoLoadError
+                  ? "bg-white p-0.5 shadow-sm ring-1 ring-white/20"
+                  : "bg-gradient-to-tr from-red-600 to-rose-500 shadow-sm shadow-red-900/40"
+              }`}
               title={organizationName || "HOTEL POS"}
             >
-              <SiJirasoftware className="text-white" size={19} />
+              {branchLogoUrl && !logoLoadError ? (
+                <img
+                  src={branchLogoUrl}
+                  alt={organizationName || "Branch Logo"}
+                  onError={() => setLogoLoadError(true)}
+                  className="h-full w-full object-contain rounded-[10px]"
+                />
+              ) : (
+                <SiJirasoftware className="text-white" size={19} />
+              )}
             </div>
             {!isRail && (
               <div className="min-w-0 flex-1">

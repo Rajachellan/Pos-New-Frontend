@@ -37,6 +37,25 @@ export function clearReceiptBrandingCache() {
   }
 }
 
+export function getCachedBranchLogoUrl(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const branchKey = localStorage.getItem("pos_selected_branch") || "default";
+    if (memoryCachedReceiptInfo[branchKey]?.logoUrl) {
+      return memoryCachedReceiptInfo[branchKey].logoUrl || "";
+    }
+    const storedMap = JSON.parse(localStorage.getItem(RECEIPT_CACHE_STORAGE_KEY) || "{}");
+    if (storedMap[branchKey]?.data?.logoUrl) {
+      return storedMap[branchKey].data.logoUrl;
+    }
+    const settings = JSON.parse(localStorage.getItem("pos_terminal_settings") || "{}");
+    if (typeof settings.logoUrl === "string") {
+      return settings.logoUrl;
+    }
+  } catch {}
+  return "";
+}
+
 /**
  * Fetch branch receipt info for active branch, falling back to organization defaults
  */

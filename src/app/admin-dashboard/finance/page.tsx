@@ -65,12 +65,51 @@ interface OrderRecord {
   gstAmount?: number
   totalAmount: number
   paymentMethod?: string
+  paidAt?: string
   orderType?: 'DINE-IN' | 'TAKEAWAY' | 'DELIVERY' | string
   roomNumber?: string
   status: 'PENDING' | 'ORDERED' | 'PREPARING' | 'READY' | 'COMPLETED' | 'CANCELLED'
   createdAt: string
   updatedAt?: string
   branchId?: any
+}
+
+interface FinanceMetrics {
+  grossRevenue: number
+  netRevenue: number
+  totalGst: number
+  aov: number
+  completedCount: number
+  activeCount: number
+  cancelledCount: number
+  totalOrders?: number
+  dineInSales: number
+  dineInOrders: number
+  takeawaySales: number
+  takeawayOrders: number
+  deliverySales: number
+  deliveryOrders: number
+  cashSales: number
+  cardSales: number
+  upiSales: number
+  topItems: { name: string; quantity: number; revenue: number }[]
+  dailyTrend: { day: string; amount: number; orders?: number; dateKey?: string }[]
+}
+
+interface AnalyticsMeta {
+  dateFilter: string
+  totalMatchingOrders: number
+  returnedOrders: number
+  ledgerTruncated: boolean
+  timezone?: string
+}
+
+function isOrderPaid(o: OrderRecord): boolean {
+  if (!o || o.status === 'CANCELLED') return false
+  if (o.status === 'COMPLETED') return true
+  if (o.paidAt) return true
+  const pm = (o.paymentMethod || '').trim().toUpperCase()
+  return pm === 'CASH' || pm === 'CARD' || pm === 'UPI' || pm === 'CHEQUE'
 }
 
 interface BranchItem {
@@ -83,6 +122,8 @@ export default function FinanceAnalyticsPage() {
   const { user, organizationName, isAdmin, canViewFinances } = useAuth()
 
   const [orders, setOrders] = useState<OrderRecord[]>([])
+  const [serverMetrics, setServerMetrics] = useState<FinanceMetrics | null>(null)
+  const [analyticsMeta, setAnalyticsMeta] = useState<AnalyticsMeta | null>(null)
   const [branches, setBranches] = useState<BranchItem[]>([])
   const [selectedBranch, setSelectedBranch] = useState<string>('ALL')
   const [dateFilter, setDateFilter] = useState<'TODAY' | 'YESTERDAY' | 'WEEK' | 'MONTH' | 'ALL'>('MONTH')
@@ -112,16 +153,32 @@ export default function FinanceAnalyticsPage() {
     }
   }
 
-  // 2. Fetch Orders for Analytics
+  // 2. Fetch 100% Server-Aggregated Financial Analytics & Ledger Orders
   const fetchFinancialData = async (isManual = false) => {
     if (isManual) setRefreshing(true)
     else setLoading(true)
 
     try {
-      const branchQuery = selectedBranch && selectedBranch !== 'ALL' ? `?branchId=${selectedBranch}` : ''
-      const res = await api.get(`/orders/history${branchQuery}`)
-      if (res.data?.success && Array.isArray(res.data.data)) {
-        setOrders(res.data.data)
+      const params = new URLSearchParams()
+      params.set('dateFilter', dateFilter)
+      if (selectedBranch && selectedBranch !== 'ALL') {
+        params.set('branchId', selectedBranch)
+      }
+      const res = await api.get(`/analytics/finance?${params.toString()}`)
+      if (res.data?.success) {
+        if (Array.isArray(res.data.data)) {
+          setOrders(res.data.data)
+        }
+        if (res.data.metrics) {
+          setServerMetrics(res.data.metrics)
+        } else {
+          setServerMetrics(null)
+        }
+        if (res.data.meta) {
+          setAnalyticsMeta(res.data.meta)
+        } else {
+          setAnalyticsMeta(null)
+        }
       }
       setLastRefreshedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }))
     } catch (err) {
@@ -138,10 +195,11 @@ export default function FinanceAnalyticsPage() {
 
   useEffect(() => {
     fetchFinancialData()
-  }, [selectedBranch])
+  }, [selectedBranch, dateFilter])
 
-  // Filter orders by date range
+  // Orders are already accurately IST-date-filtered on the server when serverMetrics is present
   const dateFilteredOrders = useMemo(() => {
+    if (serverMetrics) return orders
     const now = new Date()
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
     const startOfYesterday = startOfToday - 86400000
@@ -156,12 +214,14 @@ export default function FinanceAnalyticsPage() {
       if (dateFilter === 'MONTH') return orderTime >= startOfMonth
       return true
     })
-  }, [orders, dateFilter])
+  }, [orders, dateFilter, serverMetrics])
 
-  // Financial Metrics Computation
-  const metrics = useMemo(() => {
-    const completed = dateFilteredOrders.filter((o) => o.status === 'COMPLETED')
-    const active = dateFilteredOrders.filter((o) => ['PENDING', 'ORDERED', 'PREPARING', 'READY'].includes(o.status))
+  // Financial Metrics Computation (prefers 100% exact server-side MongoDB aggregation across ALL orders!)
+  const metrics = useMemo<FinanceMetrics>(() => {
+    if (serverMetrics) return serverMetrics
+
+    const completed = dateFilteredOrders.filter((o) => isOrderPaid(o))
+    const active = dateFilteredOrders.filter((o) => !isOrderPaid(o) && ['PENDING', 'ORDERED', 'PREPARING', 'READY'].includes(o.status))
     const cancelled = dateFilteredOrders.filter((o) => o.status === 'CANCELLED')
 
     const grossRevenue = completed.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0)
@@ -254,12 +314,18 @@ export default function FinanceAnalyticsPage() {
       topItems,
       dailyTrend,
     }
-  }, [dateFilteredOrders])
+  }, [dateFilteredOrders, serverMetrics])
 
   // Filtered orders table
   const finalFilteredOrders = useMemo(() => {
     return dateFilteredOrders.filter((o) => {
-      if (statusFilter !== 'ALL' && o.status !== statusFilter) return false
+      if (statusFilter === 'COMPLETED') {
+        if (!isOrderPaid(o)) return false
+      } else if (statusFilter === 'PREPARING') {
+        if (isOrderPaid(o) || !['PENDING', 'ORDERED', 'PREPARING', 'READY'].includes(o.status)) return false
+      } else if (statusFilter !== 'ALL' && o.status !== statusFilter) {
+        return false
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase()
         const orderIdMatch = (o.orderNumber || o._id).toLowerCase().includes(q)
@@ -347,7 +413,7 @@ export default function FinanceAnalyticsPage() {
       const subtotalVal = o.subtotal || (Number(o.totalAmount || 0) - Number(o.gstAmount || 0))
       const gstVal = Number(o.gstAmount || 0)
       const totalVal = Number(o.totalAmount || 0)
-      const isPaid = o.status === 'COMPLETED' ? 'PAID' : 'PENDING'
+      const isPaid = isOrderPaid(o) ? 'PAID' : 'PENDING'
 
       return [
         orderNum,
@@ -805,7 +871,11 @@ export default function FinanceAnalyticsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-slate-900">Financial Order Ledger</h2>
-            <p className="text-xs text-slate-400">Itemized billing records and transaction logs</p>
+            <p className="text-xs text-slate-400">
+              {analyticsMeta?.ledgerTruncated
+                ? `Showing latest ${analyticsMeta.returnedOrders.toLocaleString('en-IN')} of ${analyticsMeta.totalMatchingOrders.toLocaleString('en-IN')} transactions — KPI totals above include 100% of all orders`
+                : 'Itemized billing records and transaction logs'}
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -888,7 +958,7 @@ export default function FinanceAnalyticsPage() {
                 </tr>
               ) : (
                 paginatedOrders.map((order) => {
-                  const isCompleted = order.status === 'COMPLETED'
+                  const isCompleted = isOrderPaid(order)
                   const isCancelled = order.status === 'CANCELLED'
                   const itemsCount = order.items?.reduce((s, it) => s + (it.quantity || 1), 0) || 0
 

@@ -25,7 +25,7 @@ import {
   FiTrash2,
   FiTag,
 } from "react-icons/fi";
-import { generateThermalReceiptHtml } from "../../utils/receiptBranding";
+import { generateThermalReceiptHtml, clearReceiptBrandingCache } from "../../utils/receiptBranding";
 
 interface ProfileDetails {
   name: string;
@@ -257,7 +257,15 @@ export default function ProfilePage() {
       });
 
       if (res.data?.success && res.data.url) {
-        setBranchForm((prev) => ({ ...prev, logoUrl: res.data.url }));
+        const uploadedUrl = res.data.url;
+        setBranchForm((prev) => ({ ...prev, logoUrl: uploadedUrl }));
+        try {
+          clearReceiptBrandingCache();
+          const savedConfig = localStorage.getItem("pos_terminal_settings");
+          const parsed = savedConfig ? JSON.parse(savedConfig) : {};
+          localStorage.setItem("pos_terminal_settings", JSON.stringify({ ...parsed, logoUrl: uploadedUrl }));
+          window.dispatchEvent(new Event("pos_branding_updated"));
+        } catch (e) {}
         setBranchSuccessMsg("Logo uploaded! Click 'Save Branch Details' to apply.");
       } else {
         setBranchLogoError(res.data?.message || "Failed to upload logo");
@@ -280,8 +288,9 @@ export default function ProfilePage() {
       const res = await api.put(`/branch/${selectedBranchId}`, branchForm);
       if (res.data?.success) {
         setBranchSuccessMsg(`Branch "${branchForm.branchName}" receipt branding saved!`);
-        // Update local terminal settings cache so all POS receipts reflect immediately
+        // Clear branding cache & update local terminal settings so sidebar and POS receipts reflect immediately
         try {
+          clearReceiptBrandingCache();
           const savedConfig = localStorage.getItem("pos_terminal_settings");
           const parsed = savedConfig ? JSON.parse(savedConfig) : {};
           localStorage.setItem(
@@ -298,6 +307,7 @@ export default function ProfilePage() {
               receiptFooter: branchForm.receiptFooter,
             })
           );
+          window.dispatchEvent(new Event("pos_branding_updated"));
           window.dispatchEvent(new Event("pos_branch_changed"));
         } catch (e) {}
 
